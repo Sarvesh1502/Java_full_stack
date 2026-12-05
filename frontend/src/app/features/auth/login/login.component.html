@@ -2,7 +2,10 @@
   <h1>Log In</h1>
 
   @if (error()) {
-    <div class="banner banner-error">{{ error() }}</div>
+    <div class="banner banner-error" role="alert">{{ error() }}</div>
+  }
+  @if (slow()) {
+    <p class="hint" role="status">Still connecting… the server may be waking up after being idle. This can take up to a minute.</p>
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()">

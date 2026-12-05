@@ -39,7 +39,7 @@ services:
       - key: JWT_SECRET
         generateValue: true          # Render generates a random secret
       - key: CORS_ALLOWED_ORIGINS
-        sync: false                  # e.g. https://campus-placement-frontend.onrender.com
+        sync: false                  # exact frontend URL, e.g. https://campus-placement-frontend-xxxx.onrender.com
       - key: TPO_ADMIN_EMAIL
         sync: false                  # first placement-officer login, e.g. tpo@yourcollege.edu
       - key: TPO_ADMIN_PASSWORD
@@ -58,6 +58,6 @@ services:
         destination: /index.html
     envVars:
       - key: API_BASE_URL
-        sync: false                  # e.g. https://campus-placement-backend.onrender.com/api
+        sync: false                  # your backend URL + /api, e.g. https://campus-placement-backend-xxxx.onrender.com/api (no ?utm_... tags)
       - key: NODE_VERSION
         value: "22"

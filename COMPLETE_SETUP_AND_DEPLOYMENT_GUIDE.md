@@ -555,6 +555,21 @@ Browser console: *"blocked by CORS policy: No 'Access-Control-Allow-Origin' head
 - `CORS_ALLOWED_ORIGINS` must equal the frontend origin **exactly**: `https://`, no path, no trailing slash. Save → wait for redeploy.
 - A cold (sleeping) backend can also look like a CORS error, because Render's waiting page has no CORS headers. Open `/api/health` first, then retry.
 
+### G4b. Login stuck on "Logging in..." / request stays *Pending*
+This happened on the first deployment (Dec 2026). Two independent causes:
+1. **Wrong `API_BASE_URL` on the static site.** The build had baked in
+   `https://campus-placement-backend.onrender.com/api?utm_source=chatgpt.com/api` — a different host
+   (missing the `-xxxx` suffix Render added) plus a `?utm_source=...` tag pasted from a chat link.
+   Requests to that host never answered. Check what a build actually contains: open the site, press F12 →
+   *Sources* → `main-*.js` → search `onrender`. It must show exactly `https://<your-backend>.onrender.com/api`.
+   The build now **fails** with a clear message if `API_BASE_URL` contains `?`/`#`, a wrong path, or is missing.
+2. **`CORS_ALLOWED_ORIGINS` did not match the frontend origin.** DevTools → Network shows
+   `CORS error` / `MissingAllowOriginHeader`. Entries are now normalised to `scheme://host` and the backend logs
+   `CORS allowed origins: [...]` at startup — check that line in the Render logs.
+
+Remember: changing a **static site** environment variable only takes effect after
+**Manual Deploy → Clear build cache & deploy**. Changing a **backend** variable redeploys the backend.
+
 ### G5. Database connection failures
 Logs show `Connection refused`, `UnknownHostException`, `password authentication failed`, or the health check reports `database: DOWN`.
 - Check `DB_HOST`, `DB_PORT`, `DB_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (no spaces, no quotes).

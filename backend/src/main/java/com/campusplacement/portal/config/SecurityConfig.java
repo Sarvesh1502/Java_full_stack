@@ -1,11 +1,15 @@
 package com.campusplacement.portal.config;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,6 +50,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     private final JwtAuthFilter jwtAuthFilter;
 
@@ -103,12 +109,22 @@ public class SecurityConfig {
         // that platform call the API from a browser.)
         List<String> origins = new ArrayList<>(List.of("http://localhost:4200", "http://127.0.0.1:4200"));
         if (extraAllowedOrigins != null && !extraAllowedOrigins.isBlank()) {
-            Arrays.stream(extraAllowedOrigins.split(","))
-                    .map(String::trim)
-                    .map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o)
-                    .filter(o -> !o.isEmpty())
-                    .forEach(origins::add);
+            for (String entry : extraAllowedOrigins.split(",")) {
+                String origin = normalizeOrigin(entry);
+                if (origin == null) {
+                    if (!entry.isBlank()) {
+                        log.warn("CORS: ignoring invalid CORS_ALLOWED_ORIGINS entry '{}' (expected e.g. https://my-frontend.onrender.com)", entry.trim());
+                    }
+                } else if (!origins.contains(origin)) {
+                    origins.add(origin);
+                }
+            }
         }
+        if (origins.size() == 2) {
+            log.warn("CORS: CORS_ALLOWED_ORIGINS is empty, so only localhost can call this API from a browser.");
+        }
+        // Origins are public information (not secrets) — logging them makes CORS problems easy to spot.
+        log.info("CORS allowed origins: {}", origins);
         config.setAllowedOriginPatterns(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
@@ -119,6 +135,38 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    /**
+     * Reduces a configured value to a bare browser origin (scheme://host[:port]).
+     * A browser's Origin header never has a path, query or trailing slash, so values pasted
+     * from an address bar or a shared link — e.g. "https://app.onrender.com/login" or
+     * "https://app.onrender.com/?utm_source=x" — would otherwise never match. Surrounding
+     * whitespace and quotes are removed as well. This only ever allows the exact origin
+     * that was configured, so it does not widen access. Returns null if the value is not
+     * an http(s) URL.
+     */
+    static String normalizeOrigin(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.trim().replaceAll("^[\"']+|[\"']+$", "").trim();
+        if (value.isEmpty()) {
+            return null;
+        }
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null
+                    || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
+                return null;
+            }
+            String origin = scheme.toLowerCase(Locale.ROOT) + "://" + host.toLowerCase(Locale.ROOT);
+            return uri.getPort() == -1 ? origin : origin + ":" + uri.getPort();
+        } catch (URISyntaxException e) {
+            return null;
+        }
     }
 
     private static void writeError(HttpServletResponse response, int status, String message) throws IOException {

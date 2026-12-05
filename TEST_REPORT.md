@@ -3,6 +3,23 @@
 Campus Placement Portal — https://github.com/Sarvesh1502/Java_full_stack
 Report date: 5 December 2026
 
+## 0. Production login fix — 5 December 2026
+
+Symptom: login on https://campus-placement-frontend-ckn2.onrender.com stuck on "Logging in...", request *Pending*.
+
+| Check (executed in the user's Chrome / this sandbox) | Result |
+|---|---|
+| API URL inside the deployed `main-4KDWZNB3.js` | `https://campus-placement-backend.onrender.com/api?utm_source=chatgpt.com/api` — wrong host + tracking tag → **root cause 1** |
+| Login POST to that URL | no response within 30 s (hangs) |
+| `GET https://campus-placement-backend-411t.onrender.com/api/health` opened directly | 200 `{"status":"UP","database":"UP"}` |
+| Same backend called from the frontend origin (health, jobs, login) | fails in ~300 ms, Chrome: `CORS (MissingAllowOriginHeader)` → **root cause 2** |
+| Backend called same-origin: login with unknown user / invalid body / bad JSON | 401 / 400 / 400 JSON in 0.3–1.2 s (DB lookup works) |
+| Same-origin: register as TPO anonymously; GET students/dashboard/applications; GET jobs/notices | 403; 401; 200 |
+| `normalizeOrigin` (exact method source) — 12 cases incl. `?utm_source`, trailing slash, quotes, path, case | 12/12 PASS |
+| `set-api-url.js` — 10 inputs incl. the bad production value | bad values exit 1 with message; good values produce `https://...-411t.onrender.com/api` |
+| Syntax: 64 Java files, 52 TS/JS files | 0 errors |
+| `mvn clean test`, `npm test`, `ng build` | **NOT RUN** — Maven Central and npm registry blocked in this sandbox |
+
 ## 1. Read this first: what could and could not be run
 
 The work was done in a sandbox where **GitHub was reachable but Maven Central, the npm
