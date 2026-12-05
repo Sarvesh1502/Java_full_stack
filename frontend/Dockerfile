@@ -6,7 +6,10 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-RUN npx ng build --configuration production
+# Pass the backend URL at build time:
+#   docker build --build-arg API_BASE_URL=https://your-backend.onrender.com/api .
+ARG API_BASE_URL=""
+RUN API_BASE_URL="$API_BASE_URL" node scripts/set-api-url.js && npx ng build --configuration production
 
 # --- Serve stage ---
 FROM nginx:alpine

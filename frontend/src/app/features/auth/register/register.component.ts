@@ -1,12 +1,15 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { StudentService } from '../../../core/services/student.service';
-import { Student } from '../../../core/models/student.model';
-import { Role } from '../../../core/models/auth.model';
 
+/**
+ * Public self-registration for STUDENTS only. Placement-officer (TPO) accounts
+ * are created by the backend at startup or by an existing TPO.
+ * If the placement cell already added a profile with the same email, the backend
+ * links the new account to it automatically.
+ */
 @Component({
   selector: 'app-register',
   standalone: true,
@@ -14,52 +17,33 @@ import { Role } from '../../../core/models/auth.model';
   templateUrl: './register.component.html',
   styleUrl: '../auth-form.scss',
 })
-export class RegisterComponent implements OnInit {
+export class RegisterComponent {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
-  private studentService = inject(StudentService);
   private router = inject(Router);
 
   saving = signal(false);
   error = signal<string | null>(null);
-  students = signal<Student[]>([]);
 
   form = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
-    role: ['STUDENT' as Role, Validators.required],
-    studentId: [null as number | null],
-    name: [''],
+    password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+    confirmPassword: ['', Validators.required],
   });
-
-  ngOnInit(): void {
-    this.studentService.getAll().subscribe((students) => this.students.set(students));
-
-    this.form.get('studentId')!.valueChanges.subscribe((studentId) => {
-      const nameControl = this.form.get('name')!;
-      if (this.form.get('role')!.value === 'STUDENT' && !studentId) {
-        nameControl.setValidators(Validators.required);
-      } else {
-        nameControl.clearValidators();
-      }
-      nameControl.updateValueAndValidity();
-    });
-  }
 
   isInvalid(controlName: string): boolean {
     const control = this.form.get(controlName);
     return !!control && control.invalid && (control.dirty || control.touched);
   }
 
-  submit(): void {
-    // Re-check name requirement in case role/studentId changed without a studentId valueChanges tick.
-    const nameControl = this.form.get('name')!;
-    if (this.form.get('role')!.value === 'STUDENT' && !this.form.get('studentId')!.value) {
-      nameControl.setValidators(Validators.required);
-      nameControl.updateValueAndValidity();
-    }
+  passwordsMismatch(): boolean {
+    const { password, confirmPassword } = this.form.getRawValue();
+    return !!confirmPassword && password !== confirmPassword;
+  }
 
-    if (this.form.invalid) {
+  submit(): void {
+    if (this.form.invalid || this.passwordsMismatch()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -69,15 +53,17 @@ export class RegisterComponent implements OnInit {
 
     const raw = this.form.getRawValue();
     this.auth.register({
-      email: raw.email,
+      email: raw.email.trim(),
       password: raw.password,
-      role: raw.role,
-      studentId: raw.role === 'STUDENT' && raw.studentId ? raw.studentId : undefined,
-      name: raw.role === 'STUDENT' && !raw.studentId ? raw.name : undefined,
+      role: 'STUDENT',
+      name: raw.name.trim(),
     }).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: () => this.router.navigate(['/jobs']),
       error: (err) => {
-        this.error.set(err?.error?.error || 'Registration failed.');
+        const fieldErrors = err?.error?.fieldErrors as Record<string, string> | undefined;
+        this.error.set(
+          (fieldErrors && Object.values(fieldErrors).join(' ')) || err?.error?.error || 'Registration failed.'
+        );
         this.saving.set(false);
       },
     });

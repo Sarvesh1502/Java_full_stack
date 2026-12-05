@@ -4,7 +4,43 @@
 **Scope:** UI/UX refinement, responsive navigation, frontend tests, package cleanup, and developer documentation.  
 **Architecture retained:** Angular 19 frontend → Spring Boot 3 REST API → Postgres/H2 database.
 
-## 0. 2026-10-29: Railway → Render migration
+## 00. 2026-12-05: Security hardening, completion and handover to Java_full_stack
+
+Imported into **https://github.com/Sarvesh1502/Java_full_stack**. Summary (details in
+`TEST_REPORT.md`, API rules in `API_DOCUMENTATION.md`):
+
+- **Fixed privilege escalation:** anyone could self-register as TPO (role came from the
+  request body). Public registration now creates STUDENT accounts only; the first TPO is
+  created at startup from `TPO_ADMIN_EMAIL` / `TPO_ADMIN_PASSWORD`; further TPOs can only be
+  created by a logged-in TPO.
+- **Fixed profile takeover:** registration could link to *any* student id from a public
+  dropdown that also leaked every student's name and email. Linking now happens only when
+  the profile's email equals the account email.
+- **Ownership checks:** students can only read/edit their own profile, recommendations and
+  applications; they can no longer apply or withdraw on behalf of another student.
+  Student data, applications, placements and dashboard are no longer public.
+- **JSON 401/403** responses, more exception handlers (no stack traces), DTO size/range
+  validation, JWT secret is mandatory (≥32 chars) instead of a weak default.
+- **Business rules:** application deadline enforced; detailed eligibility reasons;
+  withdraw only while APPLIED/SHORTLISTED; placement date and status checks; roll-number
+  uniqueness; blank roll numbers stored as NULL (previously broke the unique constraint).
+- **CSV import:** quoted fields, header check, email/number/range validation, duplicate
+  detection inside the file, and each row saved independently so bad rows never roll back
+  good ones.
+- **Recommendations:** score = share of the job's required skills the student has;
+  expired jobs excluded; matched/missing skills and ineligibility reasons returned.
+- **Dashboard:** placement rate, placed students, average/highest package, open jobs,
+  placements by company and by branch.
+- **Frontend:** student-only registration with password confirmation; role-aware
+  navigation; *My Profile* (students edit skills/phone/resume) and *For You*
+  (recommendations) pages; session-expiry handling; closed-job state; wildcard route.
+- **Deployment:** Render Blueprint now provisions DB + backend + static frontend; health
+  check validates the DB; Docker image runs as non-root with JVM sized for 512 MB;
+  frontend API URL injected at build time via `API_BASE_URL`; CORS restricted to configured
+  origins (removed `*.vercel.app` / `*.up.railway.app` wildcards).
+- **Tests:** backend unit + MockMvc integration tests added under `backend/src/test`.
+
+## 0. 2026-10-29: Railway → Render migration (original author)
 
 The original Railway deployment had gone dark (trial expired, all services down
 since 2026-08-28) — migrated to Render, which meant switching the production
@@ -13,7 +49,7 @@ fixed two real pre-existing bugs that only surfaced under a production build:
 a missing `@angular/animations` dependency (`provideAnimationsAsync()` was wired
 up in `app.config.ts` but the package was never added), and a component-scoped
 Google Fonts `@import` that both render-blocked and tripped Angular's CSS budget
-check. Full details, including the actual error output, in `DEPLOYMENT_LOG.md`.
+check. Full details, including the actual error output, in `docs/history/ORIGINAL_AUTHOR_DEPLOYMENT_LOG.md`.
 
 ## 1. Summary of changes
 
@@ -92,7 +128,7 @@ Database
 ## 3. User journey
 
 1. Visitor opens the portal and sees job discovery, core modules and current placement notices.
-2. Visitor browses jobs and company/student information.
+2. Visitor browses jobs, companies and notices (student data requires login).
 3. A student signs up or logs in, completes a profile if needed, and applies to eligible jobs.
 4. A student tracks application state and views recommendations.
 5. A TPO manages student/company/job records, posts notices, reviews applications, records offers/placements and uses the dashboard.
@@ -152,11 +188,8 @@ Review the script and its expectations before running it against a non-demo data
 
 ## 5. Test report and limits
 
-See `TEST_REPORT.md`. This environment did not have Maven installed. The uploaded `node_modules` folder contained no installed files, and `npm ci` could not complete because package-registry downloads were not available in this execution window. Therefore Angular compilation and Karma tests could not truthfully be reported as passing here. Re-run the documented commands on a machine with network access to install dependencies and execute the complete build/test suite.
+See `TEST_REPORT.md` (current). Historical note from the earlier UI pass: that environment did not have Maven installed. The uploaded `node_modules` folder contained no installed files, and `npm ci` could not complete because package-registry downloads were not available in this execution window. Therefore Angular compilation and Karma tests could not truthfully be reported as passing here. Re-run the documented commands on a machine with network access to install dependencies and execute the complete build/test suite.
 
-## 6. Out of scope
+## 6. Out of scope (of the earlier UI pass; superseded by section 00 above)
 
-- No backend API or database schema changes.
-- No role/authorization changes.
-- No additional notification provider or external service.
-- (Superseded 2026-10-29: the app has since been deployed and smoke-tested live on Render — see `DEPLOYMENT_LOG.md`.)
+- (Superseded 2026-10-29: the app has since been deployed and smoke-tested live on Render — see `docs/history/ORIGINAL_AUTHOR_DEPLOYMENT_LOG.md`.)

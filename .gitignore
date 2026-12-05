@@ -14,3 +14,12 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Python
+__pycache__/
+*.pyc
+
+# Angular
+.angular/
+frontend/dist/
+node_modules/

@@ -34,7 +34,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: (res) => this.router.navigate([res.role === 'TPO' ? '/dashboard' : '/jobs']),
       error: (err) => {
         this.error.set(err?.error?.error || 'Login failed.');
         this.saving.set(false);

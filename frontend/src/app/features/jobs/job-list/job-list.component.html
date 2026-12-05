@@ -68,8 +68,14 @@
                 @if (auth.isStudent()) {
                   @if (appliedJobIds().has(j.id!)) {
                     <span class="badge badge-neutral">Applied</span>
+                  } @else if (isClosed(j)) {
+                    <span class="badge badge-neutral" title="Application deadline has passed">Closed</span>
+                  } @else if (auth.needsProfile()) {
+                    <a routerLink="/complete-profile">Complete profile to apply</a>
                   } @else {
-                    <button type="button" class="apply-btn" (click)="apply(j)">Apply</button>
+                    <button type="button" class="apply-btn" [disabled]="applyingId() === j.id" (click)="apply(j)">
+                      {{ applyingId() === j.id ? 'Applying…' : 'Apply' }}
+                    </button>
                   }
                 }
                 @if (auth.isTpo()) {

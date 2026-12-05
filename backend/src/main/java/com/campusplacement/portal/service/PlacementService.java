@@ -9,6 +9,7 @@ import com.campusplacement.portal.dto.PlacementDto;
 import com.campusplacement.portal.entity.ApplicationStatus;
 import com.campusplacement.portal.entity.JobApplication;
 import com.campusplacement.portal.entity.Placement;
+import com.campusplacement.portal.exception.BadRequestException;
 import com.campusplacement.portal.exception.DuplicateResourceException;
 import com.campusplacement.portal.exception.ResourceNotFoundException;
 import com.campusplacement.portal.repository.JobApplicationRepository;
@@ -44,6 +45,10 @@ public class PlacementService {
         if (placementRepository.existsByApplicationId(application.getId())) {
             throw new DuplicateResourceException("A placement record already exists for this application");
         }
+        if (application.getStatus() == ApplicationStatus.REJECTED) {
+            throw new BadRequestException("Cannot record a placement for a rejected application");
+        }
+        validateDates(dto);
 
         // Recording a placement implies the application resulted in an offer.
         application.setStatus(ApplicationStatus.OFFERED);
@@ -57,6 +62,7 @@ public class PlacementService {
 
     public Placement update(Long id, PlacementDto dto) {
         Placement placement = findById(id);
+        validateDates(dto);
         applyDto(placement, dto);
         return placementRepository.save(placement);
     }
@@ -66,6 +72,13 @@ public class PlacementService {
             throw new ResourceNotFoundException("Placement not found: " + id);
         }
         placementRepository.deleteById(id);
+    }
+
+    private void validateDates(PlacementDto dto) {
+        if (dto.getOfferDate() != null && dto.getJoiningDate() != null
+                && dto.getJoiningDate().isBefore(dto.getOfferDate())) {
+            throw new BadRequestException("Joining date cannot be before the offer date");
+        }
     }
 
     private void applyDto(Placement placement, PlacementDto dto) {

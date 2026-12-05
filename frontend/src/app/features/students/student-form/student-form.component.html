@@ -1,5 +1,11 @@
 <section class="student-form">
-  <h1>{{ studentId ? 'Edit Student' : 'Add Student' }}</h1>
+  <h1>{{ selfMode ? 'My Profile' : (studentId ? 'Edit Student' : 'Add Student') }}</h1>
+  @if (selfMode) {
+    <p class="hint">Keep your skills and resume link up to date — job recommendations use them. Academic details (CGPA, backlogs, branch, year) are maintained by the placement cell; contact them for corrections.</p>
+  }
+  @if (loading()) {
+    <p class="hint">Loading…</p>
+  }
 
   @if (error()) {
     <div class="banner banner-error">{{ error() }}</div>
@@ -78,7 +84,11 @@
       <button type="submit" [disabled]="saving()">
         {{ saving() ? 'Saving...' : 'Save' }}
       </button>
-      <a routerLink="/students">Cancel</a>
+      @if (selfMode) {
+        <a routerLink="/recommendations">View recommended jobs</a>
+      } @else {
+        <a routerLink="/students">Cancel</a>
+      }
     </div>
   </form>
 </section>

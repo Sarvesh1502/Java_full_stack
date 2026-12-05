@@ -9,13 +9,21 @@
   <nav id="primary-navigation" [class.nav-open]="menuOpen" aria-label="Primary navigation">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="closeMenu()">Overview</a>
     <a routerLink="/jobs" routerLinkActive="active" (click)="closeMenu()">Jobs</a>
-    <a routerLink="/students" routerLinkActive="active" (click)="closeMenu()">Students</a>
-    <a routerLink="/companies" routerLinkActive="active" (click)="closeMenu()">Companies</a>
-    <a routerLink="/applications" routerLinkActive="active" (click)="closeMenu()">Applications</a>
-    <a routerLink="/placements" routerLinkActive="active" (click)="closeMenu()">Placements</a>
-    <a routerLink="/notices" routerLinkActive="active" (click)="closeMenu()">Notices</a>
     @if (auth.isTpo()) {
       <a routerLink="/dashboard" routerLinkActive="active" (click)="closeMenu()">Dashboard</a>
+      <a routerLink="/students" routerLinkActive="active" (click)="closeMenu()">Students</a>
+    }
+    <a routerLink="/companies" routerLinkActive="active" (click)="closeMenu()">Companies</a>
+    @if (auth.isStudent() && !auth.needsProfile()) {
+      <a routerLink="/recommendations" routerLinkActive="active" (click)="closeMenu()">For You</a>
+    }
+    @if (auth.isLoggedIn()) {
+      <a routerLink="/applications" routerLinkActive="active" (click)="closeMenu()">{{ auth.isTpo() ? 'Applications' : 'My Applications' }}</a>
+      <a routerLink="/placements" routerLinkActive="active" (click)="closeMenu()">Placements</a>
+    }
+    <a routerLink="/notices" routerLinkActive="active" (click)="closeMenu()">Notices</a>
+    @if (auth.isStudent() && !auth.needsProfile()) {
+      <a routerLink="/profile" routerLinkActive="active" (click)="closeMenu()">My Profile</a>
     }
     <div class="mobile-session">
       @if (auth.isLoggedIn()) {
@@ -23,6 +31,7 @@
         <button type="button" (click)="logout()">Log Out</button>
       } @else {
         <a routerLink="/login" class="login-link" (click)="closeMenu()">Log In</a>
+        <a routerLink="/register" class="login-link" (click)="closeMenu()">Register</a>
       }
     </div>
   </nav>

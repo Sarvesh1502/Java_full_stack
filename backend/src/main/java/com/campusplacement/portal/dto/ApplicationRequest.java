@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 public class ApplicationRequest {
 
-    @NotNull(message = "studentId is required")
+    /** Required for TPO callers; students may omit it (their own profile is used). */
     private Long studentId;
 
     @NotNull(message = "jobId is required")

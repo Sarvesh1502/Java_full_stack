@@ -11,6 +11,6 @@ export const tpoGuard: CanActivateFn = () => {
     return true;
   }
 
-  router.navigate(['/login']);
-  return false;
+  // Logged-in students are sent home; anonymous users are asked to log in.
+  return router.createUrlTree([auth.isLoggedIn() ? '/' : '/login']);
 };

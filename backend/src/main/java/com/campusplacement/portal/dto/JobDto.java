@@ -1,5 +1,9 @@
 package com.campusplacement.portal.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.Set;
 
@@ -15,12 +19,15 @@ public class JobDto {
     private Long companyId;
 
     @NotBlank(message = "title is required")
+    @Size(max = 150, message = "title must be at most 150 characters")
     private String title;
 
+    @Size(max = 4000, message = "description must be at most 4000 characters")
     private String description;
 
     private String location;
 
+    @DecimalMin(value = "0.0", message = "ctcLpa cannot be negative")
     private Double ctcLpa;
 
     @Min(value = 1, message = "openings must be >= 1")
@@ -28,6 +35,8 @@ public class JobDto {
 
     private LocalDate applicationDeadline;
 
+    @DecimalMin(value = "0.0", message = "minCgpa must be >= 0")
+    @DecimalMax(value = "10.0", message = "minCgpa must be <= 10")
     private Double minCgpa;
 
     @Min(value = 0, message = "maxBacklogs must be >= 0")
@@ -35,6 +44,8 @@ public class JobDto {
 
     private Set<String> eligibleBranches;
 
+    @Min(value = 1990, message = "eligibleGraduationYear must be 1990 or later")
+    @Max(value = 2100, message = "eligibleGraduationYear must be 2100 or earlier")
     private Integer eligibleGraduationYear;
 
     private Set<String> requiredSkills;

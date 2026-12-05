@@ -1,4 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 import { DashboardStats } from '../../core/models/dashboard.model';
 import { DashboardService } from '../../core/services/dashboard.service';
@@ -7,7 +9,7 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [LoadingSpinnerComponent],
+  imports: [LoadingSpinnerComponent, DecimalPipe, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -31,6 +33,17 @@ export class DashboardComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** Sorted (desc) key/value pairs for a breakdown map; tolerant of older backends that omit it. */
+  entries(map: Record<string, number> | undefined): { key: string; value: number }[] {
+    return Object.entries(map ?? {})
+      .map(([key, value]) => ({ key, value }))
+      .sort((a, b) => b.value - a.value);
+  }
+
+  maxOf(map: Record<string, number> | undefined): number {
+    return Math.max(1, ...Object.values(map ?? {}));
   }
 
   maxStatusCount(): number {

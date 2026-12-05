@@ -14,10 +14,10 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "password is required")
-    @Size(min = 6, message = "password must be at least 6 characters")
+    @Size(min = 6, max = 100, message = "password must be 6-100 characters")
     private String password;
 
-    @NotNull(message = "role is required")
+    /** Optional; defaults to STUDENT. TPO is only accepted when the caller is already a TPO. */
     private Role role;
 
     /** Optional when role is STUDENT: links this login to an existing student profile. */
@@ -28,6 +28,7 @@ public class RegisterRequest {
      * profile is created with this name and the account's email, and linked
      * automatically. Ignored if studentId is provided.
      */
+    @Size(max = 120, message = "name must be at most 120 characters")
     private String name;
 
     public String getEmail() {

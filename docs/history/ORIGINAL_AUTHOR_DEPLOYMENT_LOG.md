@@ -1,3 +1,8 @@
+> **Historical note:** this log was written by the original author of the source project
+> (before it was imported into https://github.com/Sarvesh1502/Java_full_stack). The URLs
+> below belong to that earlier deployment and are kept only for reference. For deploying
+> this repository, follow `COMPLETE_SETUP_AND_DEPLOYMENT_GUIDE.md` in the project root.
+
 # Deployment Log — Railway → Render migration (2026-10-29)
 
 Record of what was actually found and done to get the live demo back up, including

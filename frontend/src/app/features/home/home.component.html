@@ -44,7 +44,7 @@
       <span class="module-link">Browse openings <b aria-hidden="true">→</b></span>
       <span class="module-watermark" aria-hidden="true">01</span>
     </a>
-    <a class="module-card" routerLink="/students">
+    <a class="module-card" [routerLink]="auth.isTpo() ? '/students' : '/profile'">
       <span class="module-icon icon-lavender">◎</span><span class="module-tag">PEOPLE</span>
       <h3>Student profiles</h3><p>Bring skills, academics, and career readiness into focus.</p><span class="module-link">View students <b aria-hidden="true">→</b></span>
       <span class="module-watermark" aria-hidden="true">02</span>

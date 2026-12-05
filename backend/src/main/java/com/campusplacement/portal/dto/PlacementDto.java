@@ -1,5 +1,6 @@
 package com.campusplacement.portal.dto;
 
+import jakarta.validation.constraints.DecimalMin;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.NotNull;
@@ -11,6 +12,7 @@ public class PlacementDto {
     @NotNull(message = "applicationId is required")
     private Long applicationId;
 
+    @DecimalMin(value = "0.0", message = "packageLpa cannot be negative")
     private Double packageLpa;
 
     private LocalDate offerDate;

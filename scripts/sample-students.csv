@@ -1,0 +1,6 @@
+name,email,phone,rollNumber,branch,graduationYear,cgpa,backlogs,skills
+Aarav Sharma,aarav.sharma@demo.edu,9000000001,R27CS001,CSE,2027,8.6,0,Java|Spring Boot|SQL|Angular
+Diya Patel,diya.patel@demo.edu,9000000002,R27CS002,CSE,2027,7.9,0,Python|Machine Learning|SQL
+"Rao, Kiran",kiran.rao@demo.edu,9000000003,R27IS003,ISE,2027,7.2,1,JavaScript|React|Node.js
+Meera Iyer,meera.iyer@demo.edu,,R27EC004,ECE,2027,8.1,0,Embedded C|IoT|Python
+Invalid Row Example,not-an-email,,R27CS005,CSE,2027,9.0,0,Java

@@ -7,6 +7,7 @@ import { RecommendationService } from '../../../core/services/recommendation.ser
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { Student } from '../../../core/models/student.model';
 import { StudentService } from '../../../core/services/student.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-student-recommendations',
@@ -19,6 +20,7 @@ export class StudentRecommendationsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private recommendationService = inject(RecommendationService);
   private studentService = inject(StudentService);
+  auth = inject(AuthService);
 
   student = signal<Student | null>(null);
   recommendations = signal<JobRecommendation[]>([]);
@@ -26,8 +28,13 @@ export class StudentRecommendationsComponent implements OnInit {
   error = signal<string | null>(null);
 
   ngOnInit(): void {
-    const studentId = Number(this.route.snapshot.paramMap.get('id'));
-    if (!studentId) return;
+    // /students/:id/recommendations (TPO) or /recommendations (logged-in student's own).
+    const studentId = Number(this.route.snapshot.paramMap.get('id')) || this.auth.currentUser()?.studentId;
+    if (!studentId) {
+      this.error.set('Complete your student profile to get job recommendations.');
+      this.loading.set(false);
+      return;
+    }
 
     this.studentService.getById(studentId).subscribe((s) => this.student.set(s));
 
@@ -36,8 +43,8 @@ export class StudentRecommendationsComponent implements OnInit {
         this.recommendations.set(recs);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set('Could not load recommendations.');
+      error: (err) => {
+        this.error.set(err?.error?.error || 'Could not load recommendations.');
         this.loading.set(false);
       },
     });

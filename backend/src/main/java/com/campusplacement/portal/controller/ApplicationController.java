@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.campusplacement.portal.dto.ApplicationRequest;
 import com.campusplacement.portal.dto.StatusUpdateRequest;
 import com.campusplacement.portal.entity.JobApplication;
+import com.campusplacement.portal.security.CurrentUser;
 import com.campusplacement.portal.service.ApplicationService;
 
 import jakarta.validation.Valid;
@@ -32,10 +33,22 @@ public class ApplicationController {
         this.applicationService = applicationService;
     }
 
+    /**
+     * TPO: all applications, optionally filtered by studentId or jobId.
+     * STUDENT: always only their own applications (filters for other students are rejected).
+     */
     @GetMapping
     public List<JobApplication> getAll(
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) Long jobId) {
+        if (!CurrentUser.isTpo()) {
+            Long own = CurrentUser.studentId();
+            if (own == null) {
+                return List.of(); // student account without a profile yet
+            }
+            CurrentUser.requireTpoOrStudent(studentId == null ? own : studentId);
+            return applicationService.findByStudent(own);
+        }
         if (studentId != null) {
             return applicationService.findByStudent(studentId);
         }

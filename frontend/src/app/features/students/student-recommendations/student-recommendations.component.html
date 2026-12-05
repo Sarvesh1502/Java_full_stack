@@ -3,10 +3,14 @@
     <div>
       <h1>Recommended Jobs</h1>
       <p class="subtitle">
-        @if (student(); as s) { for {{ s.name }}, based on skill match }
+        @if (student(); as s) { for {{ s.name }} — ranked by eligibility and how many of each job's required skills match the profile }
       </p>
     </div>
-    <a routerLink="/students" class="btn btn-primary">Back to Students</a>
+    @if (auth.isTpo()) {
+      <a routerLink="/students" class="btn btn-primary">Back to Students</a>
+    } @else {
+      <a routerLink="/profile" class="btn btn-primary">Update my skills</a>
+    }
   </header>
 
   @if (loading()) {
@@ -15,7 +19,7 @@
     <div class="banner banner-error">{{ error() }}</div>
   } @else if (recommendations().length === 0) {
     <div class="empty-state">
-      <p>No job postings to recommend yet.</p>
+      <p>No open job postings to recommend yet. Check back after the placement cell posts new drives.</p>
     </div>
   } @else {
     <div class="table-wrap">
@@ -26,7 +30,7 @@
             <th>Company</th>
             <th>Skill Match</th>
             <th>Eligible</th>
-            <th>Required Skills</th>
+            <th>Skills (✓ you have)</th>
           </tr>
         </thead>
         <tbody>
@@ -43,12 +47,24 @@
                 @if (r.eligible) {
                   <span class="badge badge-success">Eligible</span>
                 } @else {
-                  <span class="badge badge-warn">Not eligible</span>
+                  <span class="badge badge-warn" [title]="(r.ineligibilityReasons || []).join('; ')">Not eligible</span>
+                  @for (reason of (r.ineligibilityReasons || []); track reason) {
+                    <div class="reason">{{ reason }}</div>
+                  }
                 }
               </td>
               <td class="chip-row">
-                @for (skill of (r.job.requiredSkills || []); track skill) {
-                  <span class="chip">{{ skill }}</span>
+                @if (r.matchedSkills || r.missingSkills) {
+                  @for (skill of (r.matchedSkills || []); track skill) {
+                    <span class="chip chip-match">✓ {{ skill }}</span>
+                  }
+                  @for (skill of (r.missingSkills || []); track skill) {
+                    <span class="chip">{{ skill }}</span>
+                  }
+                } @else {
+                  @for (skill of (r.job.requiredSkills || []); track skill) {
+                    <span class="chip">{{ skill }}</span>
+                  }
                 }
               </td>
             </tr>

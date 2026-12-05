@@ -1,5 +1,14 @@
 <section class="dashboard">
-  <h1>Dashboard</h1>
+  <header class="dash-header">
+    <div>
+      <h1>Placement Dashboard</h1>
+      <p class="subtitle">Live figures from the placement database.</p>
+    </div>
+    <div class="quick-actions">
+      <a routerLink="/jobs/new" class="btn btn-primary">Post a job</a>
+      <a routerLink="/notices" class="btn">Publish notice</a>
+    </div>
+  </header>
 
   @if (loading()) {
     <app-loading-spinner />
@@ -30,6 +39,29 @@
       </div>
     </div>
 
+    <div class="stat-grid secondary">
+      <div class="stat-card">
+        <span class="stat-value">{{ s.placedStudents ?? 0 }}</span>
+        <span class="stat-label">Students placed</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ (s.placementRate ?? 0) | number: '1.0-1' }}%</span>
+        <span class="stat-label">Placement rate</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ s.averagePackageLpa != null ? (s.averagePackageLpa | number: '1.0-2') : '—' }}</span>
+        <span class="stat-label">Average package (LPA)</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ s.highestPackageLpa != null ? (s.highestPackageLpa | number: '1.0-2') : '—' }}</span>
+        <span class="stat-label">Highest package (LPA)</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ s.openJobs ?? 0 }}</span>
+        <span class="stat-label">Open jobs</span>
+      </div>
+    </div>
+
     <h2>Applications by Status</h2>
     <div class="status-bars">
       @for (status of statusOrder; track status) {
@@ -41,6 +73,41 @@
           <span class="status-count">{{ s.applicationsByStatus[status] || 0 }}</span>
         </div>
       }
+    </div>
+
+    <div class="breakdowns">
+      <div>
+        <h2>Placements by Company</h2>
+        @if (entries(s.placementsByCompany).length === 0) {
+          <p class="empty-note">No placements recorded yet.</p>
+        } @else {
+          <div class="status-bars">
+            @for (e of entries(s.placementsByCompany); track e.key) {
+              <div class="status-row">
+                <span class="status-label" [title]="e.key">{{ e.key }}</span>
+                <div class="bar-track"><div class="bar-fill" [style.width.%]="e.value / maxOf(s.placementsByCompany) * 100"></div></div>
+                <span class="status-count">{{ e.value }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+      <div>
+        <h2>Placements by Branch</h2>
+        @if (entries(s.placementsByBranch).length === 0) {
+          <p class="empty-note">No placements recorded yet.</p>
+        } @else {
+          <div class="status-bars">
+            @for (e of entries(s.placementsByBranch); track e.key) {
+              <div class="status-row">
+                <span class="status-label">{{ e.key }}</span>
+                <div class="bar-track"><div class="bar-fill" [style.width.%]="e.value / maxOf(s.placementsByBranch) * 100"></div></div>
+                <span class="status-count">{{ e.value }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
     </div>
   }
 </section>

@@ -1,309 +1,187 @@
 # Campus Placement Portal
 
-A centralized web platform for colleges to manage student placement activities —
-replacing spreadsheets and disconnected systems with a single source of truth for
-student profiles, company/job postings, eligibility rules, applications, and
-placement outcomes.
+A full-stack placement management system for a college Training & Placement Office (TPO):
+students build a profile, discover jobs they are eligible for and track their applications;
+the placement cell manages students, companies, job drives, applications, offers and notices
+from one dashboard.
 
-**Live:**
-- App: https://campus-placement-frontend-jdg6.onrender.com
-- API: https://campus-placement-backend-ui3o.onrender.com/api
+- **Repository:** https://github.com/Sarvesh1502/Java_full_stack
+- **Stack:** Angular 19 · Java 17 · Spring Boot 3.3 · Spring Security + JWT · Spring Data JPA · PostgreSQL (production) · H2 (local)
+- **Deployment target:** Render free plan (Blueprint in `render.yaml`)
 
-## Problem Statement
+> **Live links:** fill these in after you deploy (see the guide, Part D/E).
+> - Frontend: `https://<your-frontend>.onrender.com`
+> - Backend API: `https://<your-backend>.onrender.com/api` · health: `/api/health`
 
-> Colleges often manage student placement activities using spreadsheets and
-> disconnected systems, making it difficult to track student profiles,
-> eligibility, company requirements, applications, and placement status.
-> Develop a centralized web-based platform to manage student placement
-> activities efficiently. The system should maintain student academic and
-> skill information, company and job details, eligibility criteria,
-> applications, and placement records. AI-assisted features can help
-> recommend suitable job opportunities based on student skills and
-> qualifications.
+---
 
-Required stack: **Angular** (frontend), **Java Spring Boot** (backend), **MySQL** (database;
-the live deployment runs **Postgres** instead — see [Live Deployment](#live-deployment) —
-since the free hosting tier used doesn't offer managed MySQL. Both are supported via Spring
-Data JPA; switching back is a driver/dialect change, not a rewrite).
+## 1. Problem statement
 
-## What Was Built
+Placement work in many colleges runs on spreadsheets, e-mail threads and notice boards.
+Students miss drives they were eligible for, apply to ones they are not eligible for,
+and have no single view of where their applications stand. The placement officer
+re-checks CGPA/backlog/branch criteria by hand, chases status updates and compiles
+statistics manually at the end of the season.
 
-Everything in the brief, plus a few features common in real placement-cell
-software that weren't explicitly asked for but round out the workflow:
+## 2. Objectives
 
-| Module | What it does |
-|---|---|
-| **Auth** | JWT login/register for two roles — STUDENT and TPO (Training & Placement Officer). Registering as a student either links to a profile a TPO already created, or auto-creates a new one from the name you enter. An existing account with no profile (e.g. one created before this existed) can self-serve one via **Complete Your Profile**, surfaced as a banner in the header. |
-| **Student Profiles** | Name, contact, roll number, branch, graduation year, CGPA, backlogs, skills, resume URL. TPO-managed CRUD; public read. |
-| **Companies & Jobs** | Company profiles (industry, website, contact); job postings (title, location, CTC, openings, deadline, description). |
-| **Eligibility Engine** | Each job carries min CGPA / max backlogs / eligible branches / graduation year. Enforced **server-side** the moment a student applies — an ineligible application is rejected with `422`, not just hidden in the UI. |
-| **Applications** | Students apply to eligible jobs; TPO drives status through `APPLIED → SHORTLISTED → INTERVIEW → OFFERED/REJECTED`. Duplicate applications are blocked (`409`). |
-| **Placement Records** | Recorded from an `OFFERED` application — package (LPA), offer date, joining date. One placement per application, enforced server-side. |
-| **AI Recommendations** | Per-student job ranking by skill-overlap (Jaccard similarity) between the student's skills and each job's required skills, plus a live eligibility flag per recommendation. |
-| **Admin Dashboard** | TPO-only: totals (students/companies/jobs/applications/placements) and an applications-by-status breakdown. |
-| **Notices** | TPO posts placement-cell announcements (drive dates, deadlines, mock-interview slots); visible to everyone, latest 3 surfaced on the home page. |
-| **CSV Bulk Import** | TPO uploads a CSV of students from the Students page instead of adding them one by one — see [format](#csv-bulk-import-format). Per-row errors are reported without failing the whole batch. |
-| **Search & Filter** | Client-side search + branch filter on the Students and Jobs lists. |
+1. One portal for students and the placement cell, with role-based access.
+2. Automatic, server-side eligibility checks (CGPA, backlogs, branch, graduation year, deadline).
+3. Transparent application tracking: APPLIED → SHORTLISTED → INTERVIEW → OFFERED / REJECTED.
+4. Recording of placements (package, offer and joining dates) and live statistics.
+5. Bulk onboarding of students from CSV, and skill-based job recommendations.
+6. Deployable for free, with secrets kept out of source control.
 
-### Access model
+## 3. Features
 
-| Action | Who |
-|---|---|
-| Browse (`GET`) students, companies, jobs, applications, placements, notices | Anyone |
-| Create/edit/delete students, companies, jobs, placements | **TPO** only |
-| Apply to a job, view recommendations | Any logged-in user |
-| Update an application's status | **TPO** only |
-| Post/delete a notice | **TPO** only |
-| CSV bulk import | **TPO** only |
+| Module | Student | TPO (placement officer) |
+|---|---|---|
+| Authentication | Self-register, log in/out, JWT session with expiry handling | Log in (account created by admin bootstrap or another TPO) |
+| Student management | View/edit own phone, skills, resume link | Add, edit, delete, search & filter students; CSV bulk import |
+| Companies | Browse | Add, edit, delete |
+| Jobs | Browse, search, filter by branch, apply | Create/edit/delete postings with package, deadline, skills, eligibility |
+| Eligibility | Clear reasons when not eligible | Criteria: min CGPA, max backlogs, branches, graduation year |
+| Applications | Apply, track status, withdraw (while APPLIED/SHORTLISTED) | View all, update status, record placement |
+| Placements | View placement board | Record/edit/delete placements |
+| Dashboard | – | Totals, status breakdown, placement rate, avg/highest package, by company/branch |
+| Notices | Read announcements (home page + Notices) | Publish/delete announcements |
+| Recommendations | "For You" page: ranked jobs with matched/missing skills | View for any student |
 
-## Tech Stack
+Security highlights: BCrypt password hashing, stateless JWT, role checks in Spring Security
+**and** ownership checks in the service layer, JSON 401/403 responses, no stack traces in
+errors, CORS restricted to configured origins, mandatory strong `JWT_SECRET`.
 
-| Layer | Technology |
-|---|---|
-| Frontend | Angular 19 (standalone components, signals, new `@if`/`@for` control flow) |
-| UI | Angular Material (toasts, dialogs, spinners) + a hand-rolled design system (CSS custom properties, Inter typeface) |
-| Backend | Java 17, Spring Boot 3 (Web, Data JPA, Security, Validation) |
-| Auth | Spring Security + JWT (`jjwt`), BCrypt password hashing |
-| Database | Postgres in production; H2 in-memory for local dev (`dev` profile) |
-| Hosting | Render — 2 web services (backend + frontend, both Docker) + a managed free Postgres |
-
-## Architecture
-
-```
-campus-placement-portal/
-├── backend/
-│   ├── src/main/java/com/campusplacement/portal/
-│   │   ├── entity/        Student, Company, Job, JobApplication, Placement, Notice, User, Role, ApplicationStatus
-│   │   ├── repository/    Spring Data JPA repositories
-│   │   ├── service/       business logic (eligibility checks, bulk import, recommendations, auth)
-│   │   ├── controller/    REST endpoints
-│   │   ├── dto/           request/response shapes, kept separate from entities
-│   │   ├── security/      JwtService, JwtAuthFilter
-│   │   ├── config/        SecurityConfig (CORS + route auth rules), JacksonConfig
-│   │   └── exception/     GlobalExceptionHandler — typed exceptions → clean HTTP status codes
-│   └── Dockerfile         multi-stage: Maven build → JRE runtime
-├── frontend/
-│   ├── src/app/
-│   │   ├── core/           models, services (one per resource), interceptors, route guards
-│   │   ├── features/       one folder per module (students, companies, jobs, applications,
-│   │   │                   placements, notices, dashboard, auth, home)
-│   │   └── shared/         header, confirm dialog, loading spinner, shared list/form SCSS
-│   ├── src/environments/   dev vs. prod API base URL (swapped at build time)
-│   └── Dockerfile          multi-stage: npm build → nginx (SPA fallback routing)
-└── scripts/seed.py         idempotent demo-data seeder, hits the public API
-```
-
-**Why a DTO layer on the backend:** entities never go straight in as request bodies —
-`StudentDto`, `JobDto`, etc. carry `@Valid` constraints and decouple the wire format
-from the JPA model. A `GlobalExceptionHandler` turns typed exceptions
-(`ResourceNotFoundException`, `DuplicateResourceException`, `NotEligibleException`,
-`InvalidCredentialsException`, `DataIntegrityViolationException`) into consistent JSON
-error bodies with the right HTTP status, instead of leaking stack traces as raw 500s.
-
-## Live Deployment
-
-- **App:** https://campus-placement-frontend-jdg6.onrender.com
-- **API:** https://campus-placement-backend-ui3o.onrender.com/api
-
-Both are Docker web services on Render, backed by a managed free Postgres instance
-in the same workspace (`placement-db`). The backend + database are defined in
-`render.yaml` (a Render Blueprint); the frontend was created as a separate web
-service pointed at `frontend/` as its root directory, since its build needs the
-backend's URL baked in first (see below). Auto-deploy is on for both — a push to
-`main` redeploys automatically.
+## 4. Architecture
 
 ```text
-GitHub (Pranav-error/campus-placement-portal, main)
-  |
-  | push -> auto-deploy (Render watches `main` on both services)
-  v
-Render workspace
-  +-- campus-placement-frontend (web service, Docker)
-  |     root dir: frontend/   Dockerfile builds `ng build --configuration production`
-  |     then serves the static output via nginx on Render's dynamic $PORT
-  |
-  +-- campus-placement-backend (web service, Docker)
-  |     root dir: backend/    Dockerfile is a Maven build -> JRE runtime image
-  |     reads DB_HOST/DB_PORT/DB_NAME/DATABASE_USERNAME/DATABASE_PASSWORD from the
-  |     database below via render.yaml `fromDatabase` references
-  |
-  +-- placement-db (managed Postgres, free tier)
+ Browser ──► Angular 19 SPA (static site)
+              • standalone components, router + guards
+              • HTTP interceptor adds "Authorization: Bearer <JWT>"
+                   │  JSON over HTTPS  (/api/**)
+                   ▼
+            Spring Boot 3 REST API (Docker web service)
+              Controller ─► Service (business rules, ownership) ─► Repository (Spring Data JPA)
+              Spring Security filter chain + JwtAuthFilter + @PreAuthorize
+              GlobalExceptionHandler (uniform JSON errors)
+                   │  JDBC (HikariCP)
+                   ▼
+            PostgreSQL (Render)        ── or ──   H2 in-memory (local "dev" profile)
 ```
 
-Backend environment variables (set on the `campus-placement-backend` Render
-service; the DB-related ones are wired automatically via `render.yaml`'s
-`fromDatabase` references, so they never need to be typed in by hand):
+Data model: `User (email, BCrypt password, role, studentId)` · `Student` · `Company` ·
+`Job (→ Company, eligibility, skills)` · `JobApplication (→ Student, → Job, status; unique per student+job)` ·
+`Placement (→ JobApplication, package, dates)` · `Notice`.
 
-| Variable | Purpose |
+## 5. Folder structure
+
+```text
+Java_full_stack/
+├── backend/                     Spring Boot API
+│   ├── Dockerfile               multi-stage build, non-root, JVM sized for 512 MB
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/com/campusplacement/portal/
+│       │   ├── config/          SecurityConfig, AdminBootstrap, JacksonConfig
+│       │   ├── controller/      REST endpoints (/api/**)
+│       │   ├── dto/             request/response objects with validation
+│       │   ├── entity/          JPA entities
+│       │   ├── exception/       custom exceptions + GlobalExceptionHandler
+│       │   ├── repository/      Spring Data JPA repositories
+│       │   ├── security/        JwtService, JwtAuthFilter, CurrentUser
+│       │   └── service/         business logic (eligibility, CSV import, recommendations, dashboard)
+│       ├── main/resources/      application.properties (Postgres), application-dev.properties (H2)
+│       └── test/java/...        unit + MockMvc integration tests
+├── frontend/                    Angular 19 app
+│   ├── scripts/set-api-url.js   writes the production API URL at build time
+│   ├── src/app/core/            models, services, guards, interceptor
+│   ├── src/app/features/        auth, dashboard, students, companies, jobs, applications, placements, notices, home
+│   ├── src/app/shared/          header, dialogs, spinner, shared styles
+│   ├── src/environments/        environment.ts (local), environment.prod.ts (production)
+│   ├── Dockerfile, nginx.conf   optional container hosting
+├── scripts/
+│   ├── seed.py                  loads demo data through the API
+│   └── sample-students.csv      example file for CSV import (includes one invalid row on purpose)
+├── docs/history/                original author's deployment log (reference only)
+├── render.yaml                  Render Blueprint (DB + backend + frontend, free plans)
+├── README.md
+├── COMPLETE_SETUP_AND_DEPLOYMENT_GUIDE.md
+├── API_DOCUMENTATION.md
+├── TEST_REPORT.md
+├── DEPLOYMENT_CHECKLIST.md
+└── CHANGELOG_AND_ARCHITECTURE.md
+```
+
+## 6. Screenshots
+
+Add your own screenshots to `docs/screenshots/` after running the app and reference them here:
+
+| Screen | File |
 |---|---|
-| `DB_HOST` / `DB_PORT` / `DB_NAME` | from the `placement-db` Postgres instance |
-| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | from the `placement-db` Postgres instance |
-| `JWT_SECRET` | random secret for signing JWTs (`generateValue: true` in the blueprint) |
-| `CORS_ALLOWED_ORIGINS` | the frontend's deployed URL — set manually, since `render.yaml` has no way to reference another service's URL with a scheme |
+| Home / overview | `docs/screenshots/home.png` |
+| Student registration & login | `docs/screenshots/login.png` |
+| Jobs list with eligibility & apply | `docs/screenshots/jobs.png` |
+| "For You" recommendations | `docs/screenshots/recommendations.png` |
+| TPO dashboard | `docs/screenshots/dashboard.png` |
+| Applications (TPO status update) | `docs/screenshots/applications.png` |
 
-The frontend's production API URL is a **build-time** value in
-`frontend/src/environments/environment.prod.ts`, swapped in via `angular.json`'s
-`fileReplacements` for the `production` configuration — update it and redeploy the
-frontend if the backend's URL ever changes.
+## 7. Run locally (quick start)
 
-**Redeploying by hand** (normally unnecessary — auto-deploy handles pushes to
-`main`):
-
-```bash
-render login                                   # one-time device-code auth
-render deploys create <service-id> --confirm   # service id from `render services`
-render logs --resources <service-id>           # tail build + runtime logs
-```
-
-**Rolling back a bad deploy:** open the service in the Render dashboard → Deploys
-tab → pick an earlier `live` deploy → Redeploy. There's no CLI rollback command;
-the dashboard list shows every past deploy's commit and status.
-
-**Cold starts:** both services are on Render's free tier, which spins a service
-down after a period of inactivity. The first request after a quiet stretch takes
-roughly 30-60 seconds while it spins back up — expected, not a bug, if a demo opens
-to a blank screen for a few seconds on the first load.
-
-**Database expiry:** Render's free Postgres plan expires 30 days after creation
-(shown as `expiresAt` in `render services --output json`) unless upgraded to a paid
-plan first. Re-seed with `scripts/seed.py` after any database recreation.
-
-See `DEPLOYMENT_LOG.md` for the full account of the Railway → Render migration,
-including the actual error output hit at each step.
-
-> **Gotchas hit and fixed along the way**, in case they recur:
-> - The original Railway deployment went dark after its trial expired (all three
->   services showed `Failed`/`Offline`, no deployments since Aug 2026) — moved to
->   Render, whose free DB tier is Postgres, not MySQL. Swapped the JDBC
->   driver/dialect/connector accordingly.
-> - `provideAnimationsAsync()` was used in `app.config.ts` but `@angular/animations`
->   was never added to `package.json` — `ng serve` tolerated the gap, but the
->   production Docker build failed outright on `ng build`.
-> - The Google Fonts for DM Sans/Manrope were loaded via a component-scoped CSS
->   `@import` in `home.component.scss`, which both render-blocks and counts against
->   Angular's strict `anyComponentStyle` build budget — moved into `index.html`'s
->   `<link>` alongside Inter, same as a normal font load.
-> - Render assigns each web service a dynamic `$PORT`; nginx's `nginx.conf` is now a
->   template (`/etc/nginx/templates/default.conf.template`) substituted by the base
->   image's docker-entrypoint at container start, instead of a hardcoded `listen 80`.
-> - Hibernate lazy-loaded associations (`Job.company`, `JobApplication.student/job`)
->   can't be serialized by plain Jackson — needs the `jackson-datatype-hibernate6`
->   module registered as a bean, or every GET on a nested resource 500s.
-> - Deleting a company/job that still has dependent rows threw a raw 500 until
->   `GlobalExceptionHandler` got a `DataIntegrityViolationException` handler.
-> - The register form originally had no name field, and only a TPO could create a
->   student profile — a student self-registering had no way to get their name (or
->   any profile at all) into the system. Fixed with an auto-created profile on
->   registration plus a `POST /api/auth/complete-profile` recovery path for
->   accounts that registered before the fix.
-
-## Local Development
-
-### Backend
-
-Fastest path — no local Postgres needed, uses an in-memory H2 database that resets
-on every restart:
+Prerequisites: Java 17, Maven 3.9+, Node.js 20.19+ (22 LTS recommended), Git.
+Full beginner instructions (Windows PowerShell included) are in
+**`COMPLETE_SETUP_AND_DEPLOYMENT_GUIDE.md`**.
 
 ```bash
+git clone https://github.com/Sarvesh1502/Java_full_stack.git
+cd Java_full_stack
+
+# Terminal 1 — backend on http://localhost:8080 with in-memory H2
 cd backend
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
+# PowerShell: mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 
-Against real Postgres instead:
-
-```bash
-cd backend
-export DB_USERNAME=root
-export DB_PASSWORD=yourpassword
-mvn spring-boot:run
-```
-
-API runs on `http://localhost:8080`.
-
-### Frontend
-
-```bash
+# Terminal 2 — frontend on http://localhost:4200
 cd frontend
-npm install
-npx ng serve
+npm ci
+npm start
 ```
 
-App runs on `http://localhost:4200` and talks to the **local** backend
-(`src/environments/environment.ts`) — this is a separate database from
-production, so don't expect to see the seeded demo data here.
-
-## CSV Bulk Import Format
-
-Header row required, in this exact order (no quoted commas — skills are
-pipe-separated within their own column):
-
-```
-name,email,phone,rollNumber,branch,graduationYear,cgpa,backlogs,skills
-Asha Rao,asha.rao@example.edu,,1CS21001,CSE,2026,8.7,0,Java|React|SQL
-```
-
-Rows with a missing name/email or a duplicate email are skipped and reported
-back individually — the rest of the file still imports.
-
-## Demo Accounts (seeded in production)
-
-| Role | Email | Password |
-|---|---|---|
-| TPO | `tpo@demo.edu` | `password123` |
-| Student | `asha.rao@example.edu` | `studentpass` |
-| Student | `kiran.shah@example.edu` | `studentpass` |
-| Student | `meera.iyer@example.edu` | `studentpass` |
-| Student | `rohan.verma@example.edu` | `studentpass` |
-| Student | `priya.nair@example.edu` | `studentpass` |
-
-Change these before using this beyond a demo — the repo is private, but these
-credentials have write access to the live database.
-
-## Seed Data
-
-Production carries 12 students (CSE/ISE/ECE/ME, varied CGPA/backlogs), 5 companies,
-8 jobs with varied eligibility criteria, 8 applications spanning every status, 3
-placement records, and 4 notices. Re-seed (idempotent — skips records that already
-exist) with:
+Log in as the demo placement officer **tpo@demo.edu / password123** (created automatically
+by the `dev` profile only), or register a student account. Optional demo data:
 
 ```bash
-python3 scripts/seed.py https://campus-placement-backend-ui3o.onrender.com
+python scripts/seed.py http://localhost:8080
 ```
 
-## Verification
+Run the tests:
 
-Every feature was checked against the **live production deployment**, not just
-locally — 27 automated checks covering health, auth (register/duplicate-email/
-bad-password), student CRUD + access control, company/job CRUD + access control,
-the eligibility engine (rejects an ineligible applicant, blocks a duplicate
-application), application status transitions, placement creation (blocks a
-duplicate placement on the same application), recommendations, dashboard stats,
-notices + access control, and CSV bulk import — all passing.
+```bash
+cd backend  && mvn test
+cd frontend && npm test -- --watch=false --browsers=ChromeHeadless
+cd frontend && npm run build -- --configuration production
+```
 
-## Known Limitations
+## 8. Deployment
 
-Built deliberately, not overlooked — flagged here so they're a decision, not a surprise:
+Render free plan via the Blueprint in `render.yaml` (PostgreSQL + Docker backend + static
+Angular site). Required backend variables: `DB_HOST`, `DB_PORT`, `DB_NAME`,
+`DATABASE_USERNAME`, `DATABASE_PASSWORD` (all wired from the database automatically),
+`JWT_SECRET` (generated automatically), `CORS_ALLOWED_ORIGINS`, `TPO_ADMIN_EMAIL`,
+`TPO_ADMIN_PASSWORD`. Frontend: `API_BASE_URL`.
 
-- **Resume field is a URL, not a file upload.** Real file storage (S3/similar) was
-  out of scope for this pass.
-- **No email notifications** (e.g. "your application status changed").
-- **No company-facing login role** — only STUDENT and TPO accounts exist; companies
-  are records the TPO manages, not users who log in.
-- **CSV import has no quoted-comma support** — a value containing a literal comma
-  will misalign columns.
+Free-tier facts to know: the backend sleeps after 15 minutes without traffic (first request
+then takes about a minute), and a **free Render PostgreSQL database expires 30 days after
+creation** (14-day grace period to upgrade before deletion). See the guide, Part D, for
+alternatives such as a free Neon or Supabase Postgres.
 
-## Status
+## 9. Documentation
 
-✅ All modules implemented, deployed, seeded with realistic demo data, and verified
-end-to-end against the live production API (27/27 automated checks passing).
+- `COMPLETE_SETUP_AND_DEPLOYMENT_GUIDE.md` — install, run, push to GitHub, deploy on Render, test, troubleshoot
+- `API_DOCUMENTATION.md` — every endpoint, roles, request/response examples, errors
+- `TEST_REPORT.md` — what was tested, how, and what still has to be run on your machine
+- `DEPLOYMENT_CHECKLIST.md` — tick-box list before and after deploying
+- `CHANGELOG_AND_ARCHITECTURE.md` — change history and design notes
 
-**Fixed this session, deployed:** self-registered students had no name or profile
-anywhere (register form had no name field; only a TPO could create a profile). Now
-registering as a student either links to an existing TPO-created profile or
-auto-creates one from the name entered; a **Complete Your Profile** flow recovers
-any account that registered before this fix — it shows as a banner in the header
-for a logged-in account with no linked profile.
+## 10. Credits
 
-**Open item for next session:** any account created before this fix (e.g. one made
-by manually calling the API without a name) still needs to go through
-**Complete Your Profile** once to get linked — it isn't retroactive.
+Based on the open-source Campus Placement Portal by its original author, extended,
+security-hardened and documented for the REVA University Java Full Stack course project.

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.campusplacement.portal.dto.JobRecommendationDto;
+import com.campusplacement.portal.security.CurrentUser;
 import com.campusplacement.portal.service.RecommendationService;
 
 @RestController
@@ -25,7 +26,9 @@ public class RecommendationController {
     public List<JobRecommendationDto> recommend(
             @PathVariable Long studentId,
             @RequestParam(defaultValue = "5") int limit) {
-        return recommendationService.recommendFor(studentId, limit);
+        CurrentUser.requireTpoOrStudent(studentId);
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        return recommendationService.recommendFor(studentId, safeLimit);
     }
 
 }

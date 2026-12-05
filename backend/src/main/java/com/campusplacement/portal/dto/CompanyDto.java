@@ -1,5 +1,6 @@
 package com.campusplacement.portal.dto;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -8,12 +9,14 @@ public class CompanyDto {
     private Long id;
 
     @NotBlank(message = "name is required")
+    @Size(max = 150, message = "name must be at most 150 characters")
     private String name;
 
     private String industry;
 
     private String website;
 
+    @Size(max = 2000, message = "description must be at most 2000 characters")
     private String description;
 
     @Email(message = "contactEmail must be valid")

@@ -109,3 +109,16 @@
     color: var(--color-danger);
   }
 }
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  margin: -0.5rem 0 1.25rem;
+  line-height: 1.5;
+}
+
+input:disabled {
+  background: #f4f6f4;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}

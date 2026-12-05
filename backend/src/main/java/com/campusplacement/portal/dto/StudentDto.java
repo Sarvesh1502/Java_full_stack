@@ -1,5 +1,8 @@
 package com.campusplacement.portal.dto;
 
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
 import java.util.Set;
 
 import jakarta.validation.constraints.DecimalMax;
@@ -13,18 +16,23 @@ public class StudentDto {
     private Long id;
 
     @NotBlank(message = "name is required")
+    @Size(max = 120, message = "name must be at most 120 characters")
     private String name;
 
     @NotBlank(message = "email is required")
     @Email(message = "email must be valid")
     private String email;
 
+    @Size(max = 20, message = "phone must be at most 20 characters")
     private String phone;
 
+    @Size(max = 40, message = "rollNumber must be at most 40 characters")
     private String rollNumber;
 
     private String branch;
 
+    @Min(value = 1990, message = "graduationYear must be 1990 or later")
+    @Max(value = 2100, message = "graduationYear must be 2100 or earlier")
     private Integer graduationYear;
 
     @DecimalMin(value = "0.0", message = "cgpa must be >= 0")
@@ -36,6 +44,8 @@ public class StudentDto {
 
     private Set<String> skills;
 
+    @Size(max = 500, message = "resumeUrl must be at most 500 characters")
+    @Pattern(regexp = "^(https?://\\S+)?$", message = "resumeUrl must start with http:// or https://")
     private String resumeUrl;
 
     public Long getId() {

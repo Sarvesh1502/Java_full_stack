@@ -65,10 +65,27 @@ export class AuthService {
     this.state.set(stored);
   }
 
+  /** True when the stored JWT's exp claim is in the past (or the token is unreadable). */
+  isTokenExpired(token: string | null | undefined): boolean {
+    if (!token) return true;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
+  }
+
   private readStorage(): StoredAuth | null {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as StoredAuth) : null;
+      if (!raw) return null;
+      const stored = JSON.parse(raw) as StoredAuth;
+      if (this.isTokenExpired(stored.token)) {
+        localStorage.removeItem(STORAGE_KEY);
+        return null;
+      }
+      return stored;
     } catch {
       return null;
     }

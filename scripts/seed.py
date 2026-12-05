@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """Seed the Campus Placement Portal with realistic demo data across every module.
 
-Usage: python3 seed.py <backend_base_url>
+Usage:
+  python3 seed.py <backend_base_url> [tpo_email] [tpo_password]
+
+The TPO account must already exist (it is created at backend startup from
+TPO_ADMIN_EMAIL / TPO_ADMIN_PASSWORD; the "dev" profile uses tpo@demo.edu /
+password123). Credentials can also come from the TPO_EMAIL / TPO_PASSWORD env vars.
+Public registration only creates STUDENT accounts, so the TPO is logged in, not registered.
 """
+import os
 import json
 import sys
 import urllib.request
 import urllib.error
 
 BASE = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://localhost:8080"
+TPO_EMAIL = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("TPO_EMAIL", "tpo@demo.edu")
+TPO_PASSWORD = sys.argv[3] if len(sys.argv) > 3 else os.environ.get("TPO_PASSWORD", "password123")
 
 
 def call(method, path, body=None, token=None, expect=None):
@@ -42,9 +51,11 @@ def get_or_register(email, password, role, student_id=None):
     return res["token"] if res else None
 
 
-print("== TPO account ==")
-tpo_token = get_or_register("tpo@demo.edu", "password123", "TPO")
-assert tpo_token, "Could not get TPO token"
+print("== TPO login ==")
+_login = call("POST", "/api/auth/login", {"email": TPO_EMAIL, "password": TPO_PASSWORD})
+tpo_token = _login["token"] if _login else None
+assert tpo_token, ("Could not log in as TPO. Make sure the backend was started with "
+                   "TPO_ADMIN_EMAIL / TPO_ADMIN_PASSWORD (or the dev profile) and pass the same credentials.")
 
 print("== Companies ==")
 companies_data = [

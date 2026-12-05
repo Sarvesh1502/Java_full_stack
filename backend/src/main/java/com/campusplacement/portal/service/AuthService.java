@@ -1,7 +1,9 @@
 package com.campusplacement.portal.service;
 
 import java.util.Map;
+import java.util.Optional;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,11 +15,13 @@ import com.campusplacement.portal.dto.RegisterRequest;
 import com.campusplacement.portal.entity.Role;
 import com.campusplacement.portal.entity.Student;
 import com.campusplacement.portal.entity.User;
+import com.campusplacement.portal.exception.BadRequestException;
 import com.campusplacement.portal.exception.DuplicateResourceException;
 import com.campusplacement.portal.exception.InvalidCredentialsException;
 import com.campusplacement.portal.exception.ResourceNotFoundException;
 import com.campusplacement.portal.repository.StudentRepository;
 import com.campusplacement.portal.repository.UserRepository;
+import com.campusplacement.portal.security.CurrentUser;
 import com.campusplacement.portal.security.JwtService;
 
 @Service
@@ -40,26 +44,47 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
+    /**
+     * Public self-registration always creates a STUDENT account. A TPO account can
+     * only be created by a caller who is already logged in as a TPO (the first TPO
+     * is created at startup by {@link com.campusplacement.portal.config.AdminBootstrap}).
+     *
+     * A student account is linked to an existing student profile only when that
+     * profile has the SAME email as the account, so nobody can claim someone
+     * else's profile by guessing an id.
+     */
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("An account with this email already exists: " + request.getEmail());
+        String email = request.getEmail().trim().toLowerCase();
+        Role role = request.getRole() == null ? Role.STUDENT : request.getRole();
+
+        if (role == Role.TPO && !CurrentUser.isTpo()) {
+            throw new AccessDeniedException("Only an existing TPO can create another TPO account");
+        }
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new DuplicateResourceException("An account with this email already exists: " + email);
         }
 
         User user = new User();
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(request.getRole());
+        user.setRole(role);
 
-        if (request.getRole() == Role.STUDENT) {
-            if (request.getStudentId() != null) {
-                // Link to a profile a TPO already created.
-                user.setStudentId(request.getStudentId());
+        if (role == Role.STUDENT) {
+            Optional<Student> existing = studentRepository.findByEmailIgnoreCase(email);
+            if (request.getStudentId() != null
+                    && (existing.isEmpty() || !existing.get().getId().equals(request.getStudentId()))) {
+                throw new BadRequestException(
+                        "You can only link to a student profile that was created with your own email address");
+            }
+            if (existing.isPresent()) {
+                // A TPO already added this student (manually or via CSV) — link to it.
+                user.setStudentId(existing.get().getId());
             } else if (request.getName() != null && !request.getName().isBlank()) {
                 // Self-registration: create the profile now so the student shows up
                 // in the Students list and everywhere else immediately.
                 Student student = new Student();
-                student.setName(request.getName());
-                student.setEmail(request.getEmail());
+                student.setName(request.getName().trim());
+                student.setEmail(email);
                 student.setBacklogs(0);
                 Student saved = studentRepository.save(student);
                 user.setStudentId(saved.getId());
@@ -72,7 +97,7 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
+        User user = userRepository.findByEmailIgnoreCase(request.getEmail().trim())
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -107,7 +132,7 @@ public class AuthService {
             student.setName(request.getName());
             student.setEmail(email);
             student.setBranch(request.getBranch());
-            student.setRollNumber(request.getRollNumber());
+            student.setRollNumber(blankToNull(request.getRollNumber()));
             student.setBacklogs(0);
             student = studentRepository.save(student);
         }
@@ -116,6 +141,10 @@ public class AuthService {
         userRepository.save(user);
 
         return buildResponse(user);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private AuthResponse buildResponse(User user) {

@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.campusplacement.portal.dto.BulkImportResult;
 import com.campusplacement.portal.dto.StudentDto;
 import com.campusplacement.portal.entity.Student;
+import com.campusplacement.portal.security.CurrentUser;
 import com.campusplacement.portal.service.StudentService;
 
 import jakarta.validation.Valid;
@@ -38,8 +39,10 @@ public class StudentController {
         return studentService.findAll();
     }
 
+    /** TPO: any student. STUDENT: only their own profile. */
     @GetMapping("/{id}")
     public Student getById(@PathVariable Long id) {
+        CurrentUser.requireTpoOrStudent(id);
         return studentService.findById(id);
     }
 
@@ -49,9 +52,18 @@ public class StudentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    /**
+     * TPO: full edit. STUDENT: may edit their own phone, skills and resume URL only —
+     * academic fields that decide eligibility (CGPA, backlogs, branch, year, roll no.,
+     * email) stay under the placement cell's control.
+     */
     @PutMapping("/{id}")
     public Student update(@PathVariable Long id, @Valid @RequestBody StudentDto dto) {
-        return studentService.update(id, dto);
+        CurrentUser.requireTpoOrStudent(id);
+        if (CurrentUser.isTpo()) {
+            return studentService.update(id, dto);
+        }
+        return studentService.updateOwnProfile(id, dto);
     }
 
     @DeleteMapping("/{id}")

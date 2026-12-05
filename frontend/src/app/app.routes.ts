@@ -23,10 +23,13 @@ export const routes: Routes = [
   { path: 'register', component: RegisterComponent },
   { path: 'complete-profile', component: CompleteProfileComponent, canActivate: [authGuard] },
 
-  { path: 'students', component: StudentListComponent },
+  { path: 'profile', component: StudentFormComponent, canActivate: [authGuard], data: { selfProfile: true } },
+  { path: 'recommendations', component: StudentRecommendationsComponent, canActivate: [authGuard] },
+
+  { path: 'students', component: StudentListComponent, canActivate: [tpoGuard] },
   { path: 'students/new', component: StudentFormComponent, canActivate: [tpoGuard] },
   { path: 'students/:id/edit', component: StudentFormComponent, canActivate: [tpoGuard] },
-  { path: 'students/:id/recommendations', component: StudentRecommendationsComponent },
+  { path: 'students/:id/recommendations', component: StudentRecommendationsComponent, canActivate: [tpoGuard] },
 
   { path: 'companies', component: CompanyListComponent },
   { path: 'companies/new', component: CompanyFormComponent, canActivate: [tpoGuard] },
@@ -37,7 +40,8 @@ export const routes: Routes = [
   { path: 'jobs/:id/edit', component: JobFormComponent, canActivate: [tpoGuard] },
 
   { path: 'applications', component: ApplicationListComponent, canActivate: [authGuard] },
-  { path: 'placements', component: PlacementListComponent },
+  { path: 'placements', component: PlacementListComponent, canActivate: [authGuard] },
   { path: 'notices', component: NoticesComponent },
+  { path: '**', redirectTo: '' },
   { path: 'dashboard', component: DashboardComponent, canActivate: [tpoGuard] },
 ];

@@ -1,3 +1,15 @@
+# Render Blueprint for the Campus Placement Portal (all FREE plans).
+# Repository: https://github.com/Sarvesh1502/Java_full_stack
+#
+# Creates:
+#   1. placement-db                 – free PostgreSQL (expires 30 days after creation!)
+#   2. campus-placement-backend     – Spring Boot API (Docker, free web service)
+#   3. campus-placement-frontend    – Angular static site (free)
+#
+# Values marked `sync: false` are asked for in the Render dashboard when the
+# Blueprint is first applied — they are never stored in Git.
+# See COMPLETE_SETUP_AND_DEPLOYMENT_GUIDE.md, Part D.
+
 databases:
   - name: placement-db
     plan: free
@@ -11,6 +23,8 @@ services:
     plan: free
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
+    healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
       - key: DB_HOST
         fromDatabase: { name: placement-db, property: host }
@@ -23,11 +37,27 @@ services:
       - key: DATABASE_PASSWORD
         fromDatabase: { name: placement-db, property: password }
       - key: JWT_SECRET
-        generateValue: true
+        generateValue: true          # Render generates a random secret
       - key: CORS_ALLOWED_ORIGINS
-        value: ""
-        # set to the frontend's https://*.onrender.com URL once it's known —
-        # render.yaml has no way to reference another service's URL with scheme.
+        sync: false                  # e.g. https://campus-placement-frontend.onrender.com
+      - key: TPO_ADMIN_EMAIL
+        sync: false                  # first placement-officer login, e.g. tpo@yourcollege.edu
+      - key: TPO_ADMIN_PASSWORD
+        sync: false                  # 8+ characters; change after first login if desired
+      - key: DB_POOL_SIZE
+        value: "5"
 
-  # campus-placement-frontend is added once the backend's URL is known (its
-  # build bakes in the API base URL at build time) — see README.
+  - type: web
+    name: campus-placement-frontend
+    runtime: static
+    buildCommand: cd frontend && npm ci && node scripts/set-api-url.js && npx ng build --configuration production
+    staticPublishPath: ./frontend/dist/frontend/browser
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: API_BASE_URL
+        sync: false                  # e.g. https://campus-placement-backend.onrender.com/api
+      - key: NODE_VERSION
+        value: "22"

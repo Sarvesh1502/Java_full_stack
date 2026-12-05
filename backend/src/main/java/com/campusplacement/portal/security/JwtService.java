@@ -22,9 +22,18 @@ public class JwtService {
     public JwtService(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-ms}") long expirationMs) {
-        // Pad short dev secrets so HS256 key generation never fails on a short default.
-        String padded = secret.length() < 32 ? String.format("%-32s", secret).replace(' ', '0') : secret;
-        this.signingKey = Keys.hmacShaKeyFor(padded.getBytes(StandardCharsets.UTF_8));
+        // Fail fast instead of silently signing tokens with a weak/well-known key.
+        // HS256 needs at least 256 bits (32 bytes) of key material.
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET is not set. Set the JWT_SECRET environment variable (32+ random characters), "
+                            + "or run locally with the 'dev' profile.");
+        }
+        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException("JWT_SECRET must be at least 32 characters long.");
+        }
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMs = expirationMs;
     }
 

@@ -28,6 +28,7 @@ export class JobListComponent implements OnInit {
   loading = signal(true);
   error = signal<string | null>(null);
   appliedJobIds = signal<Set<number>>(new Set());
+  applyingId = signal<number | null>(null);
 
   search = signal('');
   onlyEligibleBranch = signal('');
@@ -81,17 +82,28 @@ export class JobListComponent implements OnInit {
     });
   }
 
+  /** Deadline is inclusive: applications close at the end of the deadline day. */
+  isClosed(job: Job): boolean {
+    if (!job.applicationDeadline) return false;
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    return String(job.applicationDeadline) < todayStr;
+  }
+
   apply(job: Job): void {
     const studentId = this.auth.currentUser()?.studentId;
     if (!studentId || !job.id) return;
 
+    this.applyingId.set(job.id);
     this.applicationService.apply({ studentId, jobId: job.id }).subscribe({
       next: () => {
         this.notify.success(`Applied to ${job.title}.`);
+        this.applyingId.set(null);
         this.loadAppliedState();
       },
       error: (err) => {
         this.notify.error(err?.error?.error || 'Could not apply.');
+        this.applyingId.set(null);
       },
     });
   }

@@ -3,6 +3,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { StudentService } from '../../../core/services/student.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { Student } from '../../../core/models/student.model';
 
 @Component({
@@ -17,8 +19,13 @@ export class StudentFormComponent implements OnInit {
   private studentService = inject(StudentService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private auth = inject(AuthService);
+  private notify = inject(NotificationService);
 
   studentId: number | null = null;
+  /** Student editing their own profile at /profile (academic fields are read-only). */
+  selfMode = false;
+  loading = signal(false);
   saving = signal(false);
   error = signal<string | null>(null);
 
@@ -41,14 +48,37 @@ export class StudentFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.selfMode = !!this.route.snapshot.data['selfProfile'];
     const idParam = this.route.snapshot.paramMap.get('id');
-    if (idParam) {
+
+    if (this.selfMode) {
+      const own = this.auth.currentUser()?.studentId;
+      if (!own) {
+        this.router.navigate(['/complete-profile']);
+        return;
+      }
+      this.studentId = own;
+      // Eligibility-related data is maintained by the placement cell.
+      ['name', 'email', 'rollNumber', 'branch', 'graduationYear', 'cgpa', 'backlogs']
+        .forEach((c) => this.form.get(c)!.disable());
+    } else if (idParam) {
       this.studentId = Number(idParam);
-      this.studentService.getById(this.studentId).subscribe((s) => {
-        this.form.patchValue({
-          ...s,
-          skills: (s.skills || []).join(', '),
-        });
+    }
+
+    if (this.studentId) {
+      this.loading.set(true);
+      this.studentService.getById(this.studentId).subscribe({
+        next: (s) => {
+          this.form.patchValue({
+            ...s,
+            skills: (s.skills || []).join(', '),
+          });
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(err?.error?.error || 'Could not load the student profile.');
+          this.loading.set(false);
+        },
       });
     }
   }
@@ -84,7 +114,16 @@ export class StudentFormComponent implements OnInit {
       : this.studentService.create(payload);
 
     req.subscribe({
-      next: () => this.router.navigate(['/students']),
+      next: () => {
+        if (this.selfMode) {
+          this.notify.success('Profile updated.');
+          this.saving.set(false);
+          this.form.markAsPristine();
+        } else {
+          this.notify.success(this.studentId ? 'Student updated.' : 'Student added.');
+          this.router.navigate(['/students']);
+        }
+      },
       error: (err) => {
         this.error.set(err?.error?.error || 'Could not save student.');
         this.saving.set(false);
