@@ -52,12 +52,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 ::selection { background: #dce9cf; color: #1e3b2d; }
 
 .cpp-snackbar-success {
-  --mdc-snackbar-container-color: #28764c;
-  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snackbar-container-color: #28764c;
+  --mat-snackbar-supporting-text-color: #fff;
 }
 .cpp-snackbar-error {
-  --mdc-snackbar-container-color: #ad3b35;
-  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snackbar-container-color: #ad3b35;
+  --mat-snackbar-supporting-text-color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
