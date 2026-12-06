@@ -13,6 +13,8 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
 
     List<JobApplication> findByJobId(Long jobId);
 
+    boolean existsByJobId(Long jobId);
+
     Optional<JobApplication> findByStudentIdAndJobId(Long studentId, Long jobId);
 
     boolean existsByStudentIdAndJobId(Long studentId, Long jobId);

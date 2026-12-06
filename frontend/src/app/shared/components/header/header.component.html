@@ -8,7 +8,10 @@
   </button>
   <nav id="primary-navigation" [class.nav-open]="menuOpen" aria-label="Primary navigation">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="closeMenu()">Overview</a>
-    <a routerLink="/jobs" routerLinkActive="active" (click)="closeMenu()">Jobs</a>
+    <a routerLink="/opportunities" routerLinkActive="active" (click)="closeMenu()">Job Opportunities</a>
+    @if (!auth.isCompany()) {
+      <a routerLink="/jobs" routerLinkActive="active" (click)="closeMenu()">Jobs</a>
+    }
     @if (auth.isTpo()) {
       <a routerLink="/dashboard" routerLinkActive="active" (click)="closeMenu()">Dashboard</a>
       <a routerLink="/students" routerLinkActive="active" (click)="closeMenu()">Students</a>
@@ -17,7 +20,7 @@
     @if (auth.isStudent() && !auth.needsProfile()) {
       <a routerLink="/recommendations" routerLinkActive="active" (click)="closeMenu()">For You</a>
     }
-    @if (auth.isLoggedIn()) {
+    @if (auth.isTpo() || auth.isStudent()) {
       <a routerLink="/applications" routerLinkActive="active" (click)="closeMenu()">{{ auth.isTpo() ? 'Applications' : 'My Applications' }}</a>
       <a routerLink="/placements" routerLinkActive="active" (click)="closeMenu()">Placements</a>
     }

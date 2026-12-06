@@ -3,6 +3,34 @@
 Campus Placement Portal — https://github.com/Sarvesh1502/Java_full_stack
 Report date: 5 December 2026
 
+## 00. Job opportunity posts & likes — 6 December 2026
+
+Maven Central and the npm registry are still blocked in this sandbox, so **`mvn test`, `ng build`
+and `ng test` were NOT RUN here**. What was executed:
+
+| Check | Result |
+|---|---|
+| Parse all 73 backend Java files | 0 syntax errors |
+| Dependency-free `javac` of all main sources | only unresolved Spring/JPA library symbols; no unresolved project symbol |
+| Compile entities, all DTOs, all repositories and 8 services (incl. `OpportunityService`, `AuthService`) with `--release 17` against minimal annotation/interface stand-ins | 0 errors |
+| Scenario harness on the real `OpportunityService` + `AuthService` (in-memory repositories) | **34 / 34 PASS**: company-account creation rules; student 403 / anonymous 401 on create/edit/delete; company limited to own company; TPO manages all; validation of deadline/company; like idempotency, unlike no-op, counts, per-viewer `likedByMe`/`canManage`; feed uses 6 repository calls for 2 posts and for 52 posts (no N+1); delete blocked when applications exist; likes removed with post |
+| Regression harnesses from 5 Dec on the changed code | 25 / 25 and 28 / 28 PASS |
+| PostgreSQL 16 copy of production (old schema + demo seed) → apply Hibernate's additive DDL | demo jobs kept; new columns NULL on old rows; user rows unchanged (fingerprint identical) |
+| Same DB: insert a COMPANY user **before** the migration | fails on `users_role_check` (reproduces the production problem) |
+| Run the migration SQL taken verbatim from `RoleConstraintMigration.java`, twice | 1st run replaces the check (STUDENT, TPO, COMPANY); 2nd run "up to date"; COMPANY insert works; invalid role still rejected |
+| Duplicate like insert in PostgreSQL | rejected by `uk_job_likes_job_user` |
+| Delete a liked job | its likes removed (ON DELETE CASCADE) |
+| Demo-data validation after the change | 14 / 14 PASS |
+| Parse 59 frontend TS/JS files; template `@if/@for` brace balance | 0 errors; all balanced |
+
+Tests added for your machine: `OpportunityIntegrationTest` (MockMvc, H2: roles, 401/403/404/400,
+likes, counts after refresh, `/api/jobs` unchanged and not leaking emails, delete with likes),
+`opportunity-feed.component.spec.ts` (render order, search/filters, sort, like/unlike, visitor
+redirect, role-based buttons), and updated `header.component.spec.ts` (company navigation).
+
+Also fixed: the `'**'` catch-all route was declared before `dashboard`, which made `/dashboard`
+unreachable (TPO login redirect landed on the home page).
+
 ## 0. Production login fix — 5 December 2026
 
 Symptom: login on https://campus-placement-frontend-ckn2.onrender.com stuck on "Logging in...", request *Pending*.

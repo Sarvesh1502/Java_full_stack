@@ -31,6 +31,10 @@ public class User {
     @Column(name = "student_id")
     private Long studentId;
 
+    /** For COMPANY accounts: the company this login posts for. Null for other roles. */
+    @Column(name = "company_id")
+    private Long companyId;
+
     public User() {
     }
 
@@ -72,6 +76,14 @@ public class User {
 
     public void setStudentId(Long studentId) {
         this.studentId = studentId;
+    }
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
     }
 
 }

@@ -3,10 +3,12 @@ import { provideRouter } from '@angular/router';
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../../core/services/auth.service';
 
-function authStub(role: 'TPO' | 'STUDENT' | null) {
+function authStub(role: 'TPO' | 'STUDENT' | 'COMPANY' | null) {
   return {
     isTpo: () => role === 'TPO',
     isStudent: () => role === 'STUDENT',
+    isCompany: () => role === 'COMPANY',
+    canPublish: () => role === 'TPO' || role === 'COMPANY',
     isLoggedIn: () => role !== null,
     needsProfile: () => false,
     currentUser: () => (role ? { email: 'user@demo.edu', role, token: 't', studentId: role === 'STUDENT' ? 1 : undefined } : null),
@@ -54,7 +56,7 @@ describe('HeaderComponent', () => {
 
   it('shows only public modules to visitors', () => {
     const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
-    expect(nav.textContent).toContain('Jobs');
+    expect(nav.textContent).toContain('Job Opportunities');
     expect(nav.textContent).toContain('Notices');
     expect(nav.textContent).not.toContain('Students');
     expect(nav.textContent).not.toContain('Dashboard');
@@ -90,5 +92,22 @@ describe('HeaderComponent (student)', () => {
     expect(nav.textContent).toContain('My Applications');
     expect(nav.textContent).toContain('My Profile');
     expect(nav.textContent).not.toContain('Dashboard');
+  });
+});
+
+describe('HeaderComponent (company)', () => {
+  it('shows Job Opportunities but no TPO or student links', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [HeaderComponent],
+      providers: [provideRouter([]), { provide: AuthService, useValue: authStub('COMPANY') }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.detectChanges();
+    const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
+    expect(nav.textContent).toContain('Job Opportunities');
+    expect(nav.textContent).not.toContain('Dashboard');
+    expect(nav.textContent).not.toContain('Applications');
+    expect(nav.textContent).not.toContain('My Profile');
   });
 });

@@ -38,6 +38,8 @@ import jakarta.servlet.http.HttpServletResponse;
  *  - /api/auth/login, /api/auth/register, /api/health  public
  *    (register only creates STUDENT accounts unless the caller is already a TPO)
  *  - GET /api/companies/**, GET /api/jobs/**, GET /api/notices/**  public read
+ *  - /api/opportunities: GET public; POST/DELETE /{id}/like any logged-in user;
+ *    create/edit/delete TPO or COMPANY (ownership checked in OpportunityService)
  *  - GET /api/students (list) and /api/dashboard/**  TPO only
  *  - GET /api/students/{id}, its recommendations, PUT /api/students/{id}  TPO or that student
  *    (ownership checked in the service layer via CurrentUser)
@@ -86,6 +88,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/health", "/error").permitAll()
                         .requestMatchers("/h2-console/**").permitAll() // only exists when the dev profile enables it
                         .requestMatchers(HttpMethod.GET, "/api/companies/**", "/api/jobs/**", "/api/notices/**").permitAll()
+                        // Job opportunity posts: public feed; likes for any logged-in user;
+                        // publishing for TPO and COMPANY only (students get 403).
+                        .requestMatchers(HttpMethod.GET, "/api/opportunities/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/opportunities/*/like").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/opportunities/*/like").authenticated()
+                        .requestMatchers("/api/opportunities/**").hasAnyRole("TPO", "COMPANY")
                         .requestMatchers("/api/dashboard/**").hasRole("TPO")
                         .requestMatchers(HttpMethod.GET, "/api/students").hasRole("TPO")
                         .requestMatchers(HttpMethod.GET, "/api/students/*", "/api/students/*/recommendations").authenticated()

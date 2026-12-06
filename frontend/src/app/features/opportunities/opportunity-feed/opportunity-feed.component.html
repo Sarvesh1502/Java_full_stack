@@ -1,0 +1,182 @@
+<section class="feed-page">
+  <header class="feed-header">
+    <div>
+      <p class="eyebrow">Placement community</p>
+      <h1>Job Opportunities</h1>
+      <p class="subtitle">
+        @if (!loading() && !error()) {
+          {{ visible().length }} of {{ items().length }} opportunit{{ items().length === 1 ? 'y' : 'ies' }}
+          · like the ones you're interested in so the placement cell knows what's in demand
+        } @else {
+          Openings from the placement cell and recruiting companies
+        }
+      </p>
+    </div>
+    @if (auth.canPublish()) {
+      <a routerLink="/opportunities/new" class="btn btn-primary">+ Create job post</a>
+    }
+  </header>
+
+  @if (!loading() && !error() && items().length > 0) {
+    <div class="toolbar" role="search">
+      <input
+        type="search"
+        class="search"
+        [(ngModel)]="search"
+        placeholder="Search by job title or company…"
+        aria-label="Search by job title or company" />
+      <select [(ngModel)]="location" aria-label="Filter by location">
+        <option value="">All locations</option>
+        @for (l of locations(); track l) {
+          <option [value]="l">{{ l }}</option>
+        }
+      </select>
+      <select [(ngModel)]="skill" aria-label="Filter by skill">
+        <option value="">All skills</option>
+        @for (s of skills(); track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+      <select [(ngModel)]="type" aria-label="Filter by employment type">
+        <option value="">All types</option>
+        @for (t of employmentTypes; track t.value) {
+          <option [value]="t.value">{{ t.label }}</option>
+        }
+      </select>
+      <select [(ngModel)]="sort" aria-label="Sort opportunities" class="sort">
+        <option value="latest">Latest</option>
+        <option value="liked">Most liked</option>
+        <option value="deadline">Deadline soonest</option>
+      </select>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-spinner />
+  } @else if (error()) {
+    <div class="banner banner-error" role="alert">
+      {{ error() }}
+      <button type="button" class="link-btn" (click)="load()">Try again</button>
+    </div>
+  } @else if (items().length === 0) {
+    <div class="empty-state">
+      <h2>No job opportunities yet</h2>
+      <p>When the placement cell or a recruiting company publishes a post, it will appear here.</p>
+      @if (auth.canPublish()) {
+        <a routerLink="/opportunities/new" class="btn btn-primary">Create the first post</a>
+      }
+    </div>
+  } @else if (visible().length === 0) {
+    <div class="empty-state">
+      <h2>Nothing matches these filters</h2>
+      <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+    </div>
+  } @else {
+    <div class="grid">
+      @for (o of visible(); track o.id) {
+        <article class="card" [class.closed]="isClosed(o)">
+          <div class="card-top">
+            <div class="company">
+              <span class="monogram" aria-hidden="true">{{ monogram(o.companyName) }}</span>
+              <div>
+                <p class="company-name">{{ o.companyName }}</p>
+                <p class="posted">
+                  {{ o.postedBy }}
+                  @if (o.postedAt) { · {{ o.postedAt | date: 'd MMM y' }} }
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="like"
+              [class.liked]="o.likedByMe"
+              [disabled]="likingIds().has(o.id)"
+              [attr.aria-pressed]="o.likedByMe"
+              [attr.aria-label]="(o.likedByMe ? 'Unlike ' : 'Like ') + o.title + ', ' + o.likeCount + ' likes'"
+              [title]="auth.isLoggedIn() ? (o.likedByMe ? 'Unlike' : 'Like') : 'Log in to like'"
+              (click)="toggleLike(o)">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M12 20.6s-7.4-4.5-9.3-9.2C1.4 8.1 3.4 4.6 6.9 4.4c2-.1 3.6 1 4.6 2.5 1-1.5 2.6-2.6 4.6-2.5 3.5.2 5.5 3.7 4.2 7-1.9 4.7-9.3 9.2-9.3 9.2z" />
+              </svg>
+              <span class="count">{{ o.likeCount }}</span>
+            </button>
+          </div>
+
+          <h2 class="title">{{ o.title }}</h2>
+
+          <ul class="facts">
+            @if (o.ctcLpa != null) {
+              <li class="ctc">₹{{ o.ctcLpa | number: '1.0-2' }} LPA</li>
+            }
+            @if (o.location) {
+              <li>{{ o.location }}</li>
+            }
+            <li>{{ typeLabel(o.employmentType) }}</li>
+            @if (o.openings) {
+              <li>{{ o.openings }} opening{{ o.openings === 1 ? '' : 's' }}</li>
+            }
+          </ul>
+
+          @if (o.description) {
+            <p class="description">{{ o.description }}</p>
+          }
+
+          @if (o.requiredSkills.length) {
+            <div class="skills" aria-label="Required skills">
+              @for (s of o.requiredSkills; track s) {
+                <span class="skill" [class.active]="skill().toLowerCase() === s.toLowerCase()">{{ s }}</span>
+              }
+            </div>
+          }
+
+          @if (o.minCgpa != null || o.maxBacklogs != null || o.eligibleBranches.length) {
+            <p class="eligibility">
+              Eligibility:
+              @if (o.minCgpa != null) { CGPA ≥ {{ o.minCgpa }} }
+              @if (o.maxBacklogs != null) { · ≤ {{ o.maxBacklogs }} backlog{{ o.maxBacklogs === 1 ? '' : 's' }} }
+              @if (o.eligibleBranches.length) { · {{ o.eligibleBranches.join(', ') }} }
+            </p>
+          }
+
+          <footer class="card-footer">
+            <div class="deadline">
+              @if (!o.applicationDeadline) {
+                <span>Rolling applications</span>
+              } @else if (isClosed(o)) {
+                <span class="status closed-tag">Closed</span>
+                <span>{{ o.applicationDeadline | date: 'd MMM y' }}</span>
+              } @else {
+                <span class="status open-tag">{{ daysLeft(o) === 0 ? 'Last day' : daysLeft(o) + ' days left' }}</span>
+                <span>Apply by {{ o.applicationDeadline | date: 'd MMM y' }}</span>
+              }
+            </div>
+
+            <div class="actions">
+              @if (o.canManage) {
+                <a [routerLink]="['/opportunities', o.id, 'edit']" class="text-action">Edit</a>
+                <button type="button" class="text-action danger" (click)="remove(o)">Delete</button>
+              }
+
+              @if (o.externalApplyUrl && !isClosed(o)) {
+                <a class="btn btn-primary" [href]="o.externalApplyUrl" target="_blank" rel="noopener noreferrer">
+                  Apply now ↗
+                </a>
+              } @else if (appliedJobIds().has(o.id)) {
+                <span class="applied">✓ Applied</span>
+              } @else if (canApplyInApp(o)) {
+                <button type="button" class="btn btn-primary" [disabled]="applyingId() === o.id" (click)="apply(o)">
+                  {{ applyingId() === o.id ? 'Applying…' : 'Apply now' }}
+                </button>
+              } @else if (!auth.isLoggedIn() && !isClosed(o)) {
+                <a routerLink="/login" class="btn btn-primary">Log in to apply</a>
+              } @else if (auth.isStudent() && auth.needsProfile() && !isClosed(o)) {
+                <a routerLink="/complete-profile" class="btn">Complete profile to apply</a>
+              }
+            </div>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+</section>

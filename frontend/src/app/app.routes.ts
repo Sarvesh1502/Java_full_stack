@@ -5,6 +5,9 @@ import { StudentFormComponent } from './features/students/student-form/student-f
 import { StudentRecommendationsComponent } from './features/students/student-recommendations/student-recommendations.component';
 import { CompanyListComponent } from './features/companies/company-list/company-list.component';
 import { CompanyFormComponent } from './features/companies/company-form/company-form.component';
+import { CompanyAccountComponent } from './features/companies/company-account/company-account.component';
+import { OpportunityFeedComponent } from './features/opportunities/opportunity-feed/opportunity-feed.component';
+import { OpportunityFormComponent } from './features/opportunities/opportunity-form/opportunity-form.component';
 import { JobListComponent } from './features/jobs/job-list/job-list.component';
 import { JobFormComponent } from './features/jobs/job-form/job-form.component';
 import { ApplicationListComponent } from './features/applications/application-list/application-list.component';
@@ -16,6 +19,7 @@ import { RegisterComponent } from './features/auth/register/register.component';
 import { CompleteProfileComponent } from './features/auth/complete-profile/complete-profile.component';
 import { tpoGuard } from './core/guards/tpo.guard';
 import { authGuard } from './core/guards/auth.guard';
+import { publisherGuard } from './core/guards/publisher.guard';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent },
@@ -34,6 +38,11 @@ export const routes: Routes = [
   { path: 'companies', component: CompanyListComponent },
   { path: 'companies/new', component: CompanyFormComponent, canActivate: [tpoGuard] },
   { path: 'companies/:id/edit', component: CompanyFormComponent, canActivate: [tpoGuard] },
+  { path: 'companies/:id/account', component: CompanyAccountComponent, canActivate: [tpoGuard] },
+
+  { path: 'opportunities', component: OpportunityFeedComponent },
+  { path: 'opportunities/new', component: OpportunityFormComponent, canActivate: [publisherGuard] },
+  { path: 'opportunities/:id/edit', component: OpportunityFormComponent, canActivate: [publisherGuard] },
 
   { path: 'jobs', component: JobListComponent },
   { path: 'jobs/new', component: JobFormComponent, canActivate: [tpoGuard] },
@@ -42,6 +51,8 @@ export const routes: Routes = [
   { path: 'applications', component: ApplicationListComponent, canActivate: [authGuard] },
   { path: 'placements', component: PlacementListComponent, canActivate: [authGuard] },
   { path: 'notices', component: NoticesComponent },
-  { path: '**', redirectTo: '' },
   { path: 'dashboard', component: DashboardComponent, canActivate: [tpoGuard] },
+
+  // Must stay LAST: Angular uses the first matching route, so anything after '**' is unreachable.
+  { path: '**', redirectTo: '' },
 ];

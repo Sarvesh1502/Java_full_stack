@@ -8,12 +8,23 @@ public class AuthResponse {
     private String email;
     private Role role;
     private Long studentId;
+    private Long companyId;
 
     public AuthResponse(String token, String email, Role role, Long studentId) {
+        this(token, email, role, studentId, null);
+    }
+
+    public AuthResponse(String token, String email, Role role, Long studentId, Long companyId) {
         this.token = token;
         this.email = email;
         this.role = role;
         this.studentId = studentId;
+        this.companyId = companyId;
+    }
+
+    /** Set for COMPANY accounts: the company they publish posts for. */
+    public Long getCompanyId() {
+        return companyId;
     }
 
     public String getToken() {

@@ -53,7 +53,8 @@ export class LoginComponent {
       })
     ).subscribe({
       next: (res) => {
-        this.router.navigate([res.role === 'TPO' ? '/dashboard' : '/jobs']).then((ok) => {
+        const home = res.role === 'TPO' ? '/dashboard' : res.role === 'COMPANY' ? '/opportunities' : '/jobs';
+        this.router.navigate([home]).then((ok) => {
           if (!ok) {
             this.error.set('Logged in, but the next page could not be opened. Please use the menu.');
           }

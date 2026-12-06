@@ -1,5 +1,6 @@
 package com.campusplacement.portal.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -63,6 +64,23 @@ public class Job {
 
     @Column(name = "created_at")
     private Instant createdAt = Instant.now();
+
+    /** FULL_TIME, INTERNSHIP, INTERNSHIP_PPO, PART_TIME or CONTRACT (validated in the DTO). Null for older jobs. */
+    @Column(name = "employment_type", length = 30)
+    private String employmentType;
+
+    /** Optional link to the employer's own application page. */
+    @Column(name = "external_apply_url", length = 500)
+    private String externalApplyUrl;
+
+    /** Email of the account that published the post (internal; never sent to clients). */
+    @JsonIgnore
+    @Column(name = "posted_by")
+    private String postedBy;
+
+    /** Role of the publishing account (TPO / COMPANY); null for jobs created before posts existed. */
+    @Column(name = "posted_by_role", length = 20)
+    private String postedByRole;
 
     public Job() {
     }
@@ -173,6 +191,38 @@ public class Job {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getEmploymentType() {
+        return employmentType;
+    }
+
+    public void setEmploymentType(String employmentType) {
+        this.employmentType = employmentType;
+    }
+
+    public String getExternalApplyUrl() {
+        return externalApplyUrl;
+    }
+
+    public void setExternalApplyUrl(String externalApplyUrl) {
+        this.externalApplyUrl = externalApplyUrl;
+    }
+
+    public String getPostedBy() {
+        return postedBy;
+    }
+
+    public void setPostedBy(String postedBy) {
+        this.postedBy = postedBy;
+    }
+
+    public String getPostedByRole() {
+        return postedByRole;
+    }
+
+    public void setPostedByRole(String postedByRole) {
+        this.postedByRole = postedByRole;
     }
 
     public void setCreatedAt(Instant createdAt) {

@@ -19,6 +19,7 @@ import com.campusplacement.portal.exception.BadRequestException;
 import com.campusplacement.portal.exception.DuplicateResourceException;
 import com.campusplacement.portal.exception.InvalidCredentialsException;
 import com.campusplacement.portal.exception.ResourceNotFoundException;
+import com.campusplacement.portal.repository.CompanyRepository;
 import com.campusplacement.portal.repository.StudentRepository;
 import com.campusplacement.portal.repository.UserRepository;
 import com.campusplacement.portal.security.CurrentUser;
@@ -32,16 +33,19 @@ public class AuthService {
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final CompanyRepository companyRepository;
 
     public AuthService(
             UserRepository userRepository,
             StudentRepository studentRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            CompanyRepository companyRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.companyRepository = companyRepository;
     }
 
     /**
@@ -60,6 +64,9 @@ public class AuthService {
         if (role == Role.TPO && !CurrentUser.isTpo()) {
             throw new AccessDeniedException("Only an existing TPO can create another TPO account");
         }
+        if (role == Role.COMPANY && !CurrentUser.isTpo()) {
+            throw new AccessDeniedException("Only a TPO can create company accounts");
+        }
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException("An account with this email already exists: " + email);
         }
@@ -68,6 +75,16 @@ public class AuthService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(role);
+
+        if (role == Role.COMPANY) {
+            if (request.getCompanyId() == null) {
+                throw new BadRequestException("companyId is required for a company account");
+            }
+            if (!companyRepository.existsById(request.getCompanyId())) {
+                throw new ResourceNotFoundException("Company not found: " + request.getCompanyId());
+            }
+            user.setCompanyId(request.getCompanyId());
+        }
 
         if (role == Role.STUDENT) {
             Optional<Student> existing = studentRepository.findByEmailIgnoreCase(email);
@@ -152,7 +169,7 @@ public class AuthService {
                 "role", user.getRole().name(),
                 "studentId", user.getStudentId() == null ? "" : user.getStudentId()
         ));
-        return new AuthResponse(token, user.getEmail(), user.getRole(), user.getStudentId());
+        return new AuthResponse(token, user.getEmail(), user.getRole(), user.getStudentId(), user.getCompanyId());
     }
 
 }

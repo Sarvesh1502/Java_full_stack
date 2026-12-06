@@ -46,6 +46,8 @@ statistics manually at the end of the season.
 | Dashboard | – | Totals, status breakdown, placement rate, avg/highest package, by company/branch |
 | Notices | Read announcements (home page + Notices) | Publish/delete announcements |
 | Recommendations | "For You" page: ranked jobs with matched/missing skills | View for any student |
+| Job Opportunities | Feed with search, filters (location, skill, type), sort (latest / most liked / deadline), like/unlike, Apply now | Publish, edit, delete any post; create company recruiter logins |
+| Company accounts | – | Recruiters publish and manage their own company's posts and like posts |
 
 Security highlights: BCrypt password hashing, stateless JWT, role checks in Spring Security
 **and** ownership checks in the service layer, JSON 401/403 responses, no stack traces in

@@ -16,6 +16,7 @@ Campus Placement Portal REST API — https://github.com/Sarvesh1502/Java_full_st
 | 🔑 Any | Any logged-in user (STUDENT or TPO) |
 | 🎓 Own | STUDENT may access **only their own** record; TPO may access any |
 | 🛡 TPO | Placement officer only |
+| 🏢 Company | Company recruiter account (created by a TPO, linked to one company) |
 
 Students are identified by the `studentId` stored in their token. Ownership is checked on
 the server, so changing an id in the URL or body returns `403`.
@@ -341,6 +342,81 @@ Rules: `title` required ≤200, `body` required ≤4000.
 
 ---
 
+## 9a. Job opportunity posts & likes — `/opportunities`
+
+Posts are the existing jobs (same `jobs` table, same ids) plus employment type, external
+apply link and publisher. Every job — including ones created from the Jobs page or the demo
+seed — appears in the feed.
+
+| Method & path | Access | Description |
+|---|---|---|
+| `GET /opportunities` | 🌐 | Feed, newest first. With a token, `likedByMe`/`canManage` reflect the caller |
+| `GET /opportunities/{id}` | 🌐 | One post |
+| `POST /opportunities` | 🛡 / 🏢 | Create. Students → **403**, no token → **401** |
+| `PUT /opportunities/{id}` | 🛡 any post · 🏢 own company's posts | Edit (eligibility rules are left untouched) |
+| `DELETE /opportunities/{id}` | 🛡 any post · 🏢 own company's posts | Delete (409 if students applied); its likes are removed |
+| `POST /opportunities/{id}/like` | 🔑 | Like (idempotent) |
+| `DELETE /opportunities/{id}/like` | 🔑 | Unlike (idempotent) |
+
+Request body (create/edit):
+
+| Field | Rules |
+|---|---|
+| `companyId` | required for TPO; ignored for company accounts (always their own company) |
+| `title` | required, ≤150 |
+| `description` | required, ≤4000 |
+| `requiredSkills` | array, ≤20 items, each ≤50 chars (trimmed, case-insensitive duplicates removed) |
+| `ctcLpa` | required, 0–200 |
+| `location` | required, ≤100 |
+| `employmentType` | `FULL_TIME` \| `INTERNSHIP` \| `INTERNSHIP_PPO` \| `PART_TIME` \| `CONTRACT` |
+| `applicationDeadline` | required `yyyy-MM-dd`; not in the past (an existing past deadline may be kept on edit) |
+| `openings` | required, 1–10000 |
+| `externalApplyUrl` | optional, `http(s)://…`, ≤500 |
+
+```json
+POST /api/opportunities          (TPO token)
+{ "companyId": 2, "title": "Data Engineer Trainee", "description": "ETL pipelines in Python and SQL.",
+  "requiredSkills": ["Python", "SQL"], "ctcLpa": 10, "location": "Hyderabad",
+  "employmentType": "FULL_TIME", "applicationDeadline": "2026-12-22", "openings": 3,
+  "externalApplyUrl": "https://careers.example.com/123" }
+
+201 { "id": 7, "title": "Data Engineer Trainee", "companyId": 2, "companyName": "Kaveri Analytics (Demo)",
+      "description": "...", "requiredSkills": ["Python", "SQL"], "eligibleBranches": [], "ctcLpa": 10.0,
+      "location": "Hyderabad", "employmentType": "FULL_TIME", "applicationDeadline": "2026-12-22",
+      "openings": 3, "minCgpa": null, "maxBacklogs": null, "externalApplyUrl": "https://careers.example.com/123",
+      "postedAt": "2026-12-06T11:20:00Z", "postedBy": "Placement Cell",
+      "likeCount": 0, "likedByMe": false, "canManage": true }
+```
+
+`postedBy` is a display label ("Placement Cell" or the company name) — no account emails are
+returned. Like / unlike response:
+
+```json
+POST /api/opportunities/7/like     → 200 { "jobId": 7, "likeCount": 4, "likedByMe": true }
+DELETE /api/opportunities/7/like   → 200 { "jobId": 7, "likeCount": 3, "likedByMe": false }
+```
+
+Duplicate likes are impossible: the `job_likes` table has a unique constraint on
+(`job_id`, `user_id`). The feed loads posts, skills, branches, like counts and the caller's likes
+in a fixed number of queries (no N+1).
+
+### Company accounts
+
+A TPO creates a recruiter login for an existing company (UI: Companies → *Create login*):
+
+```http
+POST /api/auth/register
+Authorization: Bearer <tpo token>
+
+{ "email": "hr@acme.example", "password": "TempPass#2026", "role": "COMPANY", "companyId": 1 }
+→ 201 { "token": "...", "email": "hr@acme.example", "role": "COMPANY", "studentId": null, "companyId": 1 }
+```
+
+Anyone else sending `"role": "COMPANY"` gets 403. Company accounts can publish and manage their own
+company's posts and like posts; they cannot access student data, applications or the dashboard.
+
+---
+
 ## 10. Quick reference
 
 | Endpoint | GET | POST | PUT | DELETE |
@@ -361,3 +437,5 @@ Rules: `title` required ≤200, `body` required ≤4000.
 | `/placements`, `/placements/{id}` | 🔑 | 🛡 | 🛡 | 🛡 |
 | `/dashboard/stats` | 🛡 | | | |
 | `/notices`, `/notices/{id}` | 🌐 | 🛡 | | 🛡 |
+| `/opportunities`, `/opportunities/{id}` | 🌐 | 🛡 🏢 | 🛡 🏢 (own) | 🛡 🏢 (own) |
+| `/opportunities/{id}/like` | | 🔑 | | 🔑 |

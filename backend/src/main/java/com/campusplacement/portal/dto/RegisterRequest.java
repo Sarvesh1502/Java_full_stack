@@ -23,6 +23,9 @@ public class RegisterRequest {
     /** Optional when role is STUDENT: links this login to an existing student profile. */
     private Long studentId;
 
+    /** Required when role = COMPANY (only a TPO may create such accounts). */
+    private Long companyId;
+
     /**
      * Optional when role is STUDENT and studentId is not given: a new student
      * profile is created with this name and the account's email, and linked
@@ -69,6 +72,14 @@ public class RegisterRequest {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
     }
 
 }

@@ -13,6 +13,7 @@ interface StoredAuth {
   email: string;
   role: Role;
   studentId?: number;
+  companyId?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +24,9 @@ export class AuthService {
   isLoggedIn = computed(() => this.state() !== null);
   isTpo = computed(() => this.state()?.role === 'TPO');
   isStudent = computed(() => this.state()?.role === 'STUDENT');
+  isCompany = computed(() => this.state()?.role === 'COMPANY');
+  /** May create job opportunity posts (TPO or a company account). */
+  canPublish = computed(() => this.isTpo() || this.isCompany());
   needsProfile = computed(() => this.state()?.role === 'STUDENT' && !this.state()?.studentId);
 
   constructor(private http: HttpClient) {}
@@ -37,6 +41,14 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${API_BASE}/login`, request).pipe(
       tap((res) => this.persist(res))
     );
+  }
+
+  /**
+   * TPO only: creates another account (e.g. a COMPANY login) WITHOUT switching the
+   * current session to it — unlike register(), the response is not persisted.
+   */
+  createAccount(request: RegisterRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${API_BASE}/register`, request);
   }
 
   completeProfile(request: CompleteProfileRequest): Observable<AuthResponse> {
@@ -60,6 +72,7 @@ export class AuthService {
       email: res.email,
       role: res.role,
       studentId: res.studentId,
+      companyId: res.companyId,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
     this.state.set(stored);

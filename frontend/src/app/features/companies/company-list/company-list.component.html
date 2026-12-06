@@ -43,6 +43,7 @@
               <td class="actions">
                 @if (auth.isTpo()) {
                   <a [routerLink]="['/companies', c.id, 'edit']">Edit</a>
+                  <a [routerLink]="['/companies', c.id, 'account']" title="Create a login so this company can publish job posts">Create login</a>
                   <button type="button" (click)="remove(c.id)">Delete</button>
                 }
               </td>

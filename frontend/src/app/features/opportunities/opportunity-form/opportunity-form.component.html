@@ -1,0 +1,139 @@
+<section class="form-page">
+  <h1>{{ postId ? 'Edit job post' : 'Create job post' }}</h1>
+  <p class="lead">
+    @if (auth.isCompany()) {
+      Posts appear in the Job Opportunities feed under your company's name.
+    } @else {
+      Published by the Placement Cell. Eligibility rules (CGPA, backlogs, branches) can be added afterwards from the Jobs page.
+    }
+  </p>
+
+  @if (error()) {
+    <div class="banner banner-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loading-spinner />
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (pickCompany()) {
+        <div class="field">
+          <label for="companyId">Company *</label>
+          <select id="companyId" formControlName="companyId" [class.invalid]="isInvalid('companyId')">
+            <option [ngValue]="null">Select a company</option>
+            @for (c of companies(); track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </select>
+          @if (isInvalid('companyId')) {
+            <span class="field-error">Choose the hiring company.</span>
+          } @else {
+            <span class="hint">Not listed? <a routerLink="/companies/new">Add the company</a> first.</span>
+          }
+        </div>
+      } @else if (companyName()) {
+        <div class="field">
+          <label>Company</label>
+          <p class="readonly">{{ companyName() }}</p>
+        </div>
+      }
+
+      <div class="field">
+        <label for="title">Job title *</label>
+        <input id="title" type="text" formControlName="title" maxlength="150"
+          placeholder="e.g. Associate Software Engineer" [class.invalid]="isInvalid('title')" />
+        @if (isInvalid('title')) {
+          <span class="field-error">Job title is required (max 150 characters).</span>
+        }
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="employmentType">Employment type *</label>
+          <select id="employmentType" formControlName="employmentType">
+            @for (t of employmentTypes; track t.value) {
+              <option [value]="t.value">{{ t.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="location">Location *</label>
+          <input id="location" type="text" formControlName="location" maxlength="100"
+            placeholder="e.g. Bengaluru / Remote" [class.invalid]="isInvalid('location')" />
+          @if (isInvalid('location')) {
+            <span class="field-error">Location is required.</span>
+          }
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="ctcLpa">CTC (₹ LPA) *</label>
+          <input id="ctcLpa" type="number" step="0.1" min="0" formControlName="ctcLpa"
+            placeholder="e.g. 6.5" [class.invalid]="isInvalid('ctcLpa')" />
+          @if (isInvalid('ctcLpa')) {
+            <span class="field-error">Enter a CTC between 0 and 200 LPA.</span>
+          }
+        </div>
+        <div class="field">
+          <label for="openings">Openings *</label>
+          <input id="openings" type="number" min="1" step="1" formControlName="openings"
+            [class.invalid]="isInvalid('openings')" />
+          @if (isInvalid('openings')) {
+            <span class="field-error">At least 1 opening.</span>
+          }
+        </div>
+        <div class="field">
+          <label for="applicationDeadline">Application deadline *</label>
+          <input id="applicationDeadline" type="date" formControlName="applicationDeadline"
+            [min]="postId ? null : today"
+            [class.invalid]="isInvalid('applicationDeadline') || deadlineInPast()" />
+          @if (isInvalid('applicationDeadline')) {
+            <span class="field-error">Choose a deadline.</span>
+          } @else if (deadlineInPast()) {
+            <span class="field-error">The deadline cannot be in the past.</span>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="requiredSkills">Required skills</label>
+        <input id="requiredSkills" type="text" formControlName="requiredSkills"
+          placeholder="Java, Spring Boot, SQL" [class.invalid]="isInvalid('requiredSkills')" />
+        @if (isInvalid('requiredSkills')) {
+          <span class="field-error">Up to 20 skills, each at most 50 characters.</span>
+        } @else {
+          <span class="hint">Comma-separated. Students are matched on these in recommendations.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="description">Job description *</label>
+        <textarea id="description" rows="6" formControlName="description" maxlength="4000"
+          placeholder="Role, responsibilities, selection rounds, bond/training details…"
+          [class.invalid]="isInvalid('description')"></textarea>
+        @if (isInvalid('description')) {
+          <span class="field-error">A description is required (max 4000 characters).</span>
+        } @else {
+          <span class="hint">{{ form.controls.description.value?.length || 0 }} / 4000</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="externalApplyUrl">External application link (optional)</label>
+        <input id="externalApplyUrl" type="url" formControlName="externalApplyUrl"
+          placeholder="https://careers.example.com/job/123" [class.invalid]="isInvalid('externalApplyUrl')" />
+        @if (isInvalid('externalApplyUrl')) {
+          <span class="field-error">Must start with http:// or https://</span>
+        } @else {
+          <span class="hint">If set, "Apply now" opens this link instead of applying through the portal.</span>
+        }
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : (postId ? 'Save changes' : 'Publish post') }}</button>
+        <a routerLink="/opportunities">Cancel</a>
+      </div>
+    </form>
+  }
+</section>
