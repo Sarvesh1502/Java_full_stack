@@ -57,6 +57,35 @@
     }
   }
 
+  select {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-size: 0.95rem;
+    color: var(--color-text);
+    background: #fff;
+  }
+
+  .academic-requests {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .academic-requests button {
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: #fff;
+    background: var(--color-primary);
+    cursor: pointer;
+  }
+  .academic-requests button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .academic-request { padding: 0.8rem 0; border-top: 1px solid var(--color-border); line-height: 1.7; }
+
   .field-error {
     font-size: 0.78rem;
     color: var(--color-danger);

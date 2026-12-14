@@ -3,8 +3,12 @@ package com.campusplacement.portal.repository;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.campusplacement.portal.entity.Student;
+import jakarta.persistence.LockModeType;
 
 public interface StudentRepository extends JpaRepository<Student, Long> {
 
@@ -17,5 +21,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByRollNumber(String rollNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Student s where s.id = :id")
+    Optional<Student> findByIdForUpdate(@Param("id") Long id);
 
 }

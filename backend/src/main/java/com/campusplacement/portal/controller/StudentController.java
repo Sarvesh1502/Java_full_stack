@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.campusplacement.portal.dto.BulkImportResult;
+import com.campusplacement.portal.dto.AcademicChangeRequestDto;
 import com.campusplacement.portal.dto.StudentDto;
 import com.campusplacement.portal.entity.Student;
 import com.campusplacement.portal.security.CurrentUser;
 import com.campusplacement.portal.service.StudentService;
+import com.campusplacement.portal.service.AcademicChangeRequestService;
 
 import jakarta.validation.Valid;
 
@@ -29,9 +31,11 @@ import jakarta.validation.Valid;
 public class StudentController {
 
     private final StudentService studentService;
+    private final AcademicChangeRequestService academicChangeRequestService;
 
-    public StudentController(StudentService studentService) {
+    public StudentController(StudentService studentService, AcademicChangeRequestService academicChangeRequestService) {
         this.studentService = studentService;
+        this.academicChangeRequestService = academicChangeRequestService;
     }
 
     @GetMapping
@@ -76,6 +80,40 @@ public class StudentController {
     @PreAuthorize("hasRole('TPO')")
     public BulkImportResult bulkImport(@RequestParam("file") MultipartFile file) {
         return studentService.bulkImport(file);
+    }
+
+    @GetMapping("/branches")
+    public List<String> supportedBranches() {
+        return academicChangeRequestService.supportedBranches();
+    }
+
+    @PostMapping("/me/academic-change-requests")
+    public ResponseEntity<AcademicChangeRequestDto> submitAcademicChange(@Valid @RequestBody AcademicChangeRequestDto.Submit request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(academicChangeRequestService.submit(request));
+    }
+
+    @GetMapping("/me/academic-change-requests")
+    public List<AcademicChangeRequestDto> myAcademicChanges() {
+        return academicChangeRequestService.mine();
+    }
+
+    @GetMapping("/academic-change-requests")
+    @PreAuthorize("hasRole('TPO')")
+    public List<AcademicChangeRequestDto> allAcademicChanges() {
+        return academicChangeRequestService.all();
+    }
+
+    @PutMapping("/academic-change-requests/{id}/approve")
+    @PreAuthorize("hasRole('TPO')")
+    public AcademicChangeRequestDto approveAcademicChange(@PathVariable Long id) {
+        return academicChangeRequestService.approve(id);
+    }
+
+    @PutMapping("/academic-change-requests/{id}/reject")
+    @PreAuthorize("hasRole('TPO')")
+    public AcademicChangeRequestDto rejectAcademicChange(@PathVariable Long id,
+            @Valid @RequestBody AcademicChangeRequestDto.Reject request) {
+        return academicChangeRequestService.reject(id, request.reason());
     }
 
 }

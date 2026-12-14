@@ -11,3 +11,20 @@ export interface Student {
   skills?: string[];
   resumeUrl?: string;
 }
+
+export interface AcademicChangeRequest {
+  id: number;
+  studentId: number;
+  studentName: string;
+  studentEmail: string;
+  rollNumber?: string;
+  currentBranch?: string;
+  requestedBranch: string;
+  currentCgpa?: number;
+  requestedCgpa: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedAt: string;
+  reviewedAt?: string;
+  reviewerEmail?: string;
+  rejectionReason?: string;
+}

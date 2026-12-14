@@ -110,4 +110,32 @@
       </div>
     </div>
   }
+
+  <section class="academic-review">
+    <h2>Academic Change Requests</h2>
+    <p class="hint">Review student requests for CGPA and branch changes. Only approved values affect eligibility.</p>
+    @if (academicError()) { <div class="banner banner-error">{{ academicError() }}</div> }
+    @if (!academicRequests().length && !academicError()) {
+      <p class="empty-note">No academic change requests yet.</p>
+    }
+    @for (request of academicRequests(); track request.id) {
+      <article class="academic-review-card">
+        <div class="academic-review-heading">
+          <div><strong>{{ request.studentName }}</strong> <span class="muted">{{ request.studentEmail }} · {{ request.rollNumber || 'No roll number' }}</span></div>
+          <span class="request-status" [class.pending]="request.status === 'PENDING'">{{ request.status }}</span>
+        </div>
+        <p>Branch: <strong>{{ request.currentBranch || '—' }}</strong> → <strong>{{ request.requestedBranch }}</strong></p>
+        <p>CGPA: <strong>{{ request.currentCgpa ?? '—' }}</strong> → <strong>{{ request.requestedCgpa }}</strong></p>
+        <small>Requested {{ request.requestedAt | date: 'medium' }}@if (request.reviewerEmail) { · Reviewed by {{ request.reviewerEmail }} }</small>
+        @if (request.rejectionReason) { <p class="rejection-note">Reason: {{ request.rejectionReason }}</p> }
+        @if (request.status === 'PENDING') {
+          <div class="academic-review-actions">
+            <button class="btn btn-primary" type="button" (click)="approveAcademicRequest(request.id)" [disabled]="processingRequestIds().includes(request.id)">Approve</button>
+            <input type="text" maxlength="1000" [value]="rejectionReasons()[request.id] || ''" (input)="setRejectionReason(request.id, $any($event.target).value)" placeholder="Reason required to reject" aria-label="Rejection reason" />
+            <button class="btn" type="button" (click)="rejectAcademicRequest(request.id)" [disabled]="processingRequestIds().includes(request.id)">Reject</button>
+          </div>
+        }
+      </article>
+    }
+  </section>
 </section>

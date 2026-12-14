@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { Student } from '../models/student.model';
+import { AcademicChangeRequest, Student } from '../models/student.model';
 import { environment } from '../../../environments/environment';
 
 const API_BASE = `${environment.apiBaseUrl}/students`;
@@ -18,6 +18,13 @@ export class StudentService {
   getById(id: number): Observable<Student> {
     return this.http.get<Student>(`${API_BASE}/${id}`);
   }
+
+  getSupportedBranches(): Observable<string[]> { return this.http.get<string[]>(`${API_BASE}/branches`); }
+  getMyAcademicChangeRequests(): Observable<AcademicChangeRequest[]> { return this.http.get<AcademicChangeRequest[]>(`${API_BASE}/me/academic-change-requests`); }
+  submitAcademicChange(branch: string, cgpa: number): Observable<AcademicChangeRequest> { return this.http.post<AcademicChangeRequest>(`${API_BASE}/me/academic-change-requests`, { branch, cgpa }); }
+  getAcademicChangeRequests(): Observable<AcademicChangeRequest[]> { return this.http.get<AcademicChangeRequest[]>(`${API_BASE}/academic-change-requests`); }
+  approveAcademicChange(id: number): Observable<AcademicChangeRequest> { return this.http.put<AcademicChangeRequest>(`${API_BASE}/academic-change-requests/${id}/approve`, {}); }
+  rejectAcademicChange(id: number, reason: string): Observable<AcademicChangeRequest> { return this.http.put<AcademicChangeRequest>(`${API_BASE}/academic-change-requests/${id}/reject`, { reason }); }
 
   create(student: Student): Observable<Student> {
     return this.http.post<Student>(API_BASE, student);

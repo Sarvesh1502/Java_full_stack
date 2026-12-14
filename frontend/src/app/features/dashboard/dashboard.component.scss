@@ -164,4 +164,30 @@
     color: var(--color-text-muted);
     font-size: 0.88rem;
   }
+
+  .academic-review-card {
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    margin: 0.75rem 0;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .academic-review-heading, .academic-review-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .academic-review-card p { margin: 0.55rem 0; }
+  .muted, .hint { color: var(--color-text-muted); }
+  .muted { margin-left: 0.4rem; font-size: 0.88rem; }
+  .request-status { font-size: 0.78rem; font-weight: 700; }
+  .request-status.pending { color: var(--color-primary); }
+  .academic-review-actions { justify-content: flex-start; margin-top: 0.8rem; }
+  .academic-review-actions input { flex: 1 1 260px; padding: 0.55rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+  .rejection-note { color: var(--color-danger); }
 }

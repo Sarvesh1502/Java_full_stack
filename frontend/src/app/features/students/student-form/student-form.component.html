@@ -1,7 +1,7 @@
 <section class="student-form">
   <h1>{{ selfMode ? 'My Profile' : (studentId ? 'Edit Student' : 'Add Student') }}</h1>
   @if (selfMode) {
-    <p class="hint">Keep your skills and resume link up to date — job recommendations use them. Academic details (CGPA, backlogs, branch, year) are maintained by the placement cell; contact them for corrections.</p>
+    <p class="hint">Keep your contact details, skills, and resume up to date. CGPA and branch changes take effect only after the placement cell approves your request.</p>
   }
   @if (loading()) {
     <p class="hint">Loading…</p>
@@ -45,7 +45,14 @@
     <div class="field-row">
       <div class="field">
         <label for="branch">Branch</label>
-        <input id="branch" type="text" formControlName="branch" placeholder="e.g. CSE" />
+        @if (selfMode) {
+          <select id="branch" formControlName="branch">
+            <option value="">Select a supported branch</option>
+            @for (branch of branches(); track branch) { <option [value]="branch">{{ branch }}</option> }
+          </select>
+        } @else {
+          <input id="branch" type="text" formControlName="branch" placeholder="e.g. CSE" />
+        }
       </div>
       <div class="field">
         <label for="graduationYear">Graduation Year</label>
@@ -82,7 +89,7 @@
 
     <div class="form-actions">
       <button type="submit" [disabled]="saving()">
-        {{ saving() ? 'Saving...' : 'Save' }}
+        {{ saving() ? 'Saving...' : (selfMode ? 'Save profile details' : 'Save') }}
       </button>
       @if (selfMode) {
         <a routerLink="/recommendations">View recommended jobs</a>
@@ -91,4 +98,24 @@
       }
     </div>
   </form>
+  @if (selfMode) {
+    <section class="academic-requests">
+      <h2>Academic information</h2>
+      <p class="hint">Current approved CGPA: {{ approvedCgpa() ?? 'Not recorded' }} · Branch: {{ approvedBranch() || 'Not recorded' }}</p>
+      @if (academicError()) { <div class="banner banner-error">{{ academicError() }}</div> }
+      <button type="button" (click)="submitAcademicChange()" [disabled]="submittingAcademic() || hasPendingAcademicRequest()">
+        {{ submittingAcademic() ? 'Submitting…' : 'Submit Academic Change Request' }}
+      </button>
+      @if (academicRequests().length) {
+        <h3>Request history</h3>
+        @for (request of academicRequests(); track request.id) {
+          <article class="academic-request">
+            <strong>{{ request.status }}</strong> · {{ request.requestedAt | date: 'medium' }}<br />
+            {{ request.currentBranch || 'No branch' }} / {{ request.currentCgpa ?? 'No CGPA' }} → {{ request.requestedBranch }} / {{ request.requestedCgpa }}
+            @if (request.rejectionReason) { <p>Reason: {{ request.rejectionReason }}</p> }
+          </article>
+        }
+      }
+    </section>
+  }
 </section>
