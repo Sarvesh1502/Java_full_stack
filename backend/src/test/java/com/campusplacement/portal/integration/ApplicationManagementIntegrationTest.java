@@ -51,7 +51,7 @@ class ApplicationManagementIntegrationTest {
     @Autowired private PlacementRepository placements;
 
     @Test
-    void tpoViewsAreCompleteStableAndKeepPlacementRecordsSeparate() throws Exception {
+    void applicationsContainOnlyAwaitingRecordsAndPlacementsRemainGenuine() throws Exception {
         String suffix = UUID.randomUUID().toString().replace("-", "");
         String tpo = token("tpo@demo.edu", "password123");
 
@@ -87,11 +87,9 @@ class ApplicationManagementIntegrationTest {
         long existingPlacementId = existingPlacement.getId();
 
         String filter = "?jobId=" + job.getId();
-        JsonNode all = getJson("/api/applications" + filter, tpo);
-        assertEquals(List.of(a.getId(), e.getId(), b.getId(), c.getId(), d.getId()), ids(all));
-
-        JsonNode activeBefore = getJson("/api/applications" + filter + "&view=active", tpo);
+        JsonNode activeBefore = getJson("/api/applications" + filter, tpo);
         assertEquals(List.of(a.getId(), e.getId(), b.getId()), ids(activeBefore));
+        assertEquals(List.of(a.getId(), e.getId(), b.getId()), ids(getJson("/api/applications" + filter, tpo)));
         MvcResult update = mvc.perform(put("/api/applications/" + a.getId() + "/status")
                 .header("Authorization", bearer(tpo)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"SHORTLISTED\"}"))
@@ -102,45 +100,46 @@ class ApplicationManagementIntegrationTest {
                 .andReturn();
         JsonNode updated = mapper.readTree(update.getResponse().getContentAsString());
         assertEquals(base.toString(), updated.get("appliedAt").asText());
-        assertEquals(List.of(a.getId(), e.getId(), b.getId()),
-                ids(getJson("/api/applications" + filter + "&view=active", tpo)));
+        assertEquals(List.of(a.getId(), e.getId(), b.getId()), ids(getJson("/api/applications" + filter, tpo)));
 
-        // A rejected application becomes history, but remains persisted and readable.
+        // A rejected application is immediately hidden, remains persisted, and cannot be placed.
         mvc.perform(put("/api/applications/" + b.getId() + "/status")
                 .header("Authorization", bearer(tpo)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"REJECTED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(b.getId()));
-        assertEquals(List.of(a.getId(), e.getId()),
-                ids(getJson("/api/applications" + filter + "&view=active", tpo)));
-        assertEquals(List.of(b.getId(), c.getId(), d.getId()),
-                ids(getJson("/api/applications" + filter + "&view=completed", tpo)));
+        assertEquals(List.of(a.getId(), e.getId()), ids(getJson("/api/applications" + filter, tpo)));
+        assertEquals(ApplicationStatus.REJECTED, applications.findById(b.getId()).orElseThrow().getStatus());
         assertTrue(applications.existsById(b.getId()));
+        mvc.perform(post("/api/placements").header("Authorization", bearer(tpo))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicationId\":" + b.getId() + ",\"packageLpa\":10.0}"))
+                .andExpect(status().isBadRequest());
         assertEquals(ApplicationStatus.SHORTLISTED, applications.findById(a.getId()).orElseThrow().getStatus());
 
-        // Repeating status updates does not create placement rows. An offered
-        // application remains active until an actual placement is recorded.
+        // Repeating OFFERED updates do not create placements. OFFERED without a
+        // placement remains visible and can be recorded through the placement flow.
         for (int i = 0; i < 2; i++) {
-            mvc.perform(put("/api/applications/" + e.getId() + "/status")
+            mvc.perform(put("/api/applications/" + a.getId() + "/status")
                     .header("Authorization", bearer(tpo)).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"status\":\"OFFERED\"}"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(e.getId()));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(a.getId()));
         }
-        assertEquals(1, countPlacementsFor(List.of(d.getId(), e.getId())));
-        assertTrue(ids(getJson("/api/applications" + filter + "&view=active", tpo)).contains(e.getId()));
+        assertEquals(1, countPlacementsFor(List.of(d.getId(), a.getId())));
+        assertTrue(ids(getJson("/api/applications" + filter, tpo)).contains(a.getId()));
 
-        String placementBody = "{\"applicationId\":" + e.getId() + ",\"packageLpa\":12.5,\"offerDate\":\""
+        String placementBody = "{\"applicationId\":" + a.getId() + ",\"packageLpa\":12.5,\"offerDate\":\""
                 + LocalDate.now() + "\"}";
         mvc.perform(post("/api/placements").header("Authorization", bearer(tpo))
                 .contentType(MediaType.APPLICATION_JSON).content(placementBody))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.application.id").value(e.getId()))
-                .andExpect(jsonPath("$.application.student.name").value(eStudent.getName()));
+                .andExpect(jsonPath("$.application.id").value(a.getId()))
+                .andExpect(jsonPath("$.application.student.name").value(aStudent.getName()));
         mvc.perform(post("/api/placements").header("Authorization", bearer(tpo))
                 .contentType(MediaType.APPLICATION_JSON).content(placementBody))
                 .andExpect(status().isConflict());
-        assertEquals(2, countPlacementsFor(List.of(d.getId(), e.getId())));
-        assertFalse(ids(getJson("/api/applications" + filter + "&view=active", tpo)).contains(e.getId()));
-        assertTrue(ids(getJson("/api/applications" + filter + "&view=completed", tpo)).contains(e.getId()));
+        assertEquals(2, countPlacementsFor(List.of(d.getId(), a.getId())));
+        assertEquals(List.of(e.getId()), ids(getJson("/api/applications" + filter, tpo)));
+        assertEquals(List.of(e.getId()), ids(getJson("/api/applications" + filter, tpo)));
 
         // Only actual placement records appear in the placement resource; it is
         // never expanded into a synthetic row for every application.
@@ -152,7 +151,7 @@ class ApplicationManagementIntegrationTest {
                     && placementRow.path("application").path("id").asLong() == d.getId()) {
                 foundExistingPlacement = true;
             }
-            if (placementRow.path("application").path("id").asLong() == e.getId()) {
+            if (placementRow.path("application").path("id").asLong() == a.getId()) {
                 foundNewPlacement = true;
             }
         }

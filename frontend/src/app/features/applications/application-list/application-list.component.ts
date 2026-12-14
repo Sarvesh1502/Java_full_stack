@@ -31,7 +31,6 @@ export class ApplicationListComponent implements OnInit {
 
   statuses = STATUSES;
   applications = signal<JobApplication[]>([]);
-  completedView = signal(false);
   loading = signal(true);
   error = signal<string | null>(null);
 
@@ -45,7 +44,7 @@ export class ApplicationListComponent implements OnInit {
     const source = this.auth.isStudent() && studentId
       ? this.applicationService.getByStudent(studentId)
       : this.auth.isTpo()
-        ? this.applicationService.getAll(this.completedView() ? 'completed' : 'active')
+        ? this.applicationService.getAll()
         : this.applicationService.getAll();
 
     source.subscribe({
@@ -58,12 +57,6 @@ export class ApplicationListComponent implements OnInit {
         this.loading.set(false);
       },
     });
-  }
-
-  showCompleted(completed: boolean): void {
-    if (this.completedView() === completed) return;
-    this.completedView.set(completed);
-    this.load();
   }
 
   updateStatus(app: JobApplication, status: ApplicationStatus): void {

@@ -3,17 +3,10 @@
     <div>
       <h1>Applications</h1>
       <p class="subtitle">
-        {{ applications().length }} {{ auth.isTpo() ? (completedView() ? 'completed' : 'active') + ' ' : '' }}application{{ applications().length === 1 ? '' : 's' }}
+        {{ applications().length }} application{{ applications().length === 1 ? '' : 's' }}
       </p>
     </div>
   </header>
-
-  @if (auth.isTpo()) {
-    <nav class="application-views" aria-label="Application status view">
-      <button type="button" [class.selected]="!completedView()" [attr.aria-pressed]="!completedView()" (click)="showCompleted(false)">Active</button>
-      <button type="button" [class.selected]="completedView()" [attr.aria-pressed]="completedView()" (click)="showCompleted(true)">Completed</button>
-    </nav>
-  }
 
   @if (loading()) {
     <app-loading-spinner />
@@ -21,7 +14,7 @@
     <div class="banner banner-error">{{ error() }}</div>
   } @else if (applications().length === 0) {
     <div class="empty-state">
-      <p>{{ auth.isTpo() ? (completedView() ? 'No completed applications yet.' : 'No active applications yet.') : 'No applications yet.' }}</p>
+      <p>{{ auth.isTpo() ? 'No applications awaiting placement action.' : 'No applications yet.' }}</p>
     </div>
   } @else {
     <div class="table-wrap">

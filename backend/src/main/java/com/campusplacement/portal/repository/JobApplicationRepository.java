@@ -3,6 +3,8 @@ package com.campusplacement.portal.repository;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,22 +22,22 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
 
     @Query("""
             SELECT a FROM JobApplication a
-            WHERE (:studentId IS NULL OR a.student.id = :studentId)
+            WHERE a.status <> :rejected
+              AND (:studentId IS NULL OR a.student.id = :studentId)
               AND (:jobId IS NULL OR a.job.id = :jobId)
-              AND (
-                    :view = 'all'
-                    OR (:view = 'active' AND a.status <> :rejected
-                        AND NOT EXISTS (SELECT p.id FROM Placement p WHERE p.application = a))
-                    OR (:view = 'completed' AND (a.status = :rejected
-                        OR EXISTS (SELECT p.id FROM Placement p WHERE p.application = a)))
+              AND NOT EXISTS (
+                    SELECT p.id FROM Placement p WHERE p.application.id = a.id
                   )
             ORDER BY a.appliedAt ASC, a.id ASC
             """)
-    List<JobApplication> findForTpoManagement(
-            @Param("view") String view,
+    List<JobApplication> findEligibleForTpo(
             @Param("rejected") ApplicationStatus rejected,
             @Param("studentId") Long studentId,
             @Param("jobId") Long jobId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM JobApplication a WHERE a.id = :id")
+    Optional<JobApplication> findByIdForUpdate(@Param("id") Long id);
 
     boolean existsByJobId(Long jobId);
 

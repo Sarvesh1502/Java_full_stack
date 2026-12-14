@@ -49,10 +49,10 @@ public class ApplicationService {
         return applicationRepository.findAllByOrderByAppliedAtAscIdAsc();
     }
 
-    /** TPO management views use persisted status/placement state and stable application ordering. */
+    /** The TPO Applications view contains only non-rejected applications without a placement. */
     @Transactional(readOnly = true)
-    public List<JobApplication> findForTpoManagement(String view, Long studentId, Long jobId) {
-        return applicationRepository.findForTpoManagement(view, ApplicationStatus.REJECTED, studentId, jobId);
+    public List<JobApplication> findEligibleForTpo(Long studentId, Long jobId) {
+        return applicationRepository.findEligibleForTpo(ApplicationStatus.REJECTED, studentId, jobId);
     }
 
     /** Fetches an application the caller is allowed to see (TPO, or the student who applied). */
@@ -65,6 +65,11 @@ public class ApplicationService {
 
     private JobApplication load(Long id) {
         return applicationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Application not found: " + id));
+    }
+
+    private JobApplication loadForUpdate(Long id) {
+        return applicationRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found: " + id));
     }
 
@@ -118,7 +123,10 @@ public class ApplicationService {
     }
 
     public JobApplication updateStatus(Long id, ApplicationStatus status) {
-        JobApplication application = load(id);
+        JobApplication application = loadForUpdate(id);
+        if (status == ApplicationStatus.REJECTED && placementRepository.existsByApplicationId(id)) {
+            throw new BadRequestException("Cannot reject an application that already has a placement record");
+        }
         application.setStatus(status);
         application.setUpdatedAt(java.time.Instant.now());
         return applicationRepository.save(application);
@@ -129,7 +137,7 @@ public class ApplicationService {
      * SHORTLISTED; a TPO can delete any application that has no placement record.
      */
     public void withdraw(Long id) {
-        JobApplication application = load(id);
+        JobApplication application = loadForUpdate(id);
         CurrentUser.requireTpoOrStudent(application.getStudent().getId());
         if (!CurrentUser.isTpo()
                 && application.getStatus() != ApplicationStatus.APPLIED

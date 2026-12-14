@@ -39,7 +39,8 @@ public class PlacementService {
     }
 
     public Placement create(PlacementDto dto) {
-        JobApplication application = applicationRepository.findById(dto.getApplicationId())
+        // Serialize placement creation and rejection/status updates on the application row.
+        JobApplication application = applicationRepository.findByIdForUpdate(dto.getApplicationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found: " + dto.getApplicationId()));
 
         if (placementRepository.existsByApplicationId(application.getId())) {
