@@ -47,6 +47,18 @@ class AcademicChangeRequestMigrationPostgresTest {
             jdbc.execute("CREATE TABLE students (id BIGINT PRIMARY KEY)");
             jdbc.execute("CREATE TABLE users (id BIGINT PRIMARY KEY)");
             jdbc.update("INSERT INTO students(id) VALUES (1)");
+            // Emulate the first shipped schema, including a request row that must survive.
+            jdbc.execute("CREATE TABLE academic_profile_change_requests ("
+                    + "id BIGSERIAL PRIMARY KEY, student_id BIGINT NOT NULL REFERENCES students(id), "
+                    + "current_branch VARCHAR(255), requested_branch VARCHAR(255) NOT NULL, "
+                    + "current_cgpa DOUBLE PRECISION, requested_cgpa DOUBLE PRECISION NOT NULL, "
+                    + "status VARCHAR(16) NOT NULL, requested_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "reviewed_at TIMESTAMP WITH TIME ZONE, reviewed_by BIGINT REFERENCES users(id), rejection_reason VARCHAR(1000), "
+                    + "CONSTRAINT academic_request_status_check CHECK (status IN ('PENDING','APPROVED','REJECTED')), "
+                    + "CONSTRAINT academic_request_cgpa_check CHECK (requested_cgpa >= 0 AND requested_cgpa <= 10))");
+            Long legacyId = jdbc.queryForObject("INSERT INTO academic_profile_change_requests "
+                    + "(student_id,current_branch,requested_branch,current_cgpa,requested_cgpa,status) "
+                    + "VALUES (1,'CSE','ECE',7.5,8.2,'APPROVED') RETURNING id", Long.class);
             TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(scoped));
 
             // Two separate migration instances model separate application processes.
@@ -74,6 +86,8 @@ class AcademicChangeRequestMigrationPostgresTest {
                     + "AND conname = 'academic_request_cgpa_check'", Long.class);
             assertEquals(1L, statusChecks);
             assertEquals(1L, cgpaChecks);
+            assertEquals(1L, jdbc.queryForObject("SELECT count(*) FROM academic_profile_change_requests "
+                    + "WHERE id = ? AND requested_branch = 'ECE' AND requested_cgpa = 8.2", Long.class, legacyId));
 
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                     "INSERT INTO academic_profile_change_requests(student_id, requested_branch, requested_cgpa, status) "
@@ -81,9 +95,19 @@ class AcademicChangeRequestMigrationPostgresTest {
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                     "INSERT INTO academic_profile_change_requests(student_id, requested_branch, requested_cgpa, status) "
                             + "VALUES (1, 'CSE', 10.1, 'APPROVED')"));
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "INSERT INTO academic_profile_change_requests(student_id, requested_roll_number, status) "
+                            + "VALUES (1, '   ', 'APPROVED')"));
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "INSERT INTO academic_profile_change_requests(student_id, requested_backlogs, status) "
+                            + "VALUES (1, -1, 'APPROVED')"));
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "INSERT INTO academic_profile_change_requests(student_id, requested_graduation_year, status) "
+                            + "VALUES (1, 2101, 'APPROVED')"));
 
-            jdbc.update("INSERT INTO academic_profile_change_requests(student_id, requested_branch, requested_cgpa, status) "
-                    + "VALUES (1, 'CSE', 8.0, 'PENDING')");
+            // A roll-number-only request is valid; omitted academic fields stay null.
+            jdbc.update("INSERT INTO academic_profile_change_requests(student_id, requested_roll_number, status) "
+                    + "VALUES (1, 'R-100', 'PENDING')");
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                     "INSERT INTO academic_profile_change_requests(student_id, requested_branch, requested_cgpa, status) "
                             + "VALUES (1, 'ECE', 8.5, 'PENDING')"));

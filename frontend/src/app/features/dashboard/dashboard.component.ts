@@ -78,6 +78,16 @@ export class DashboardComponent implements OnInit {
     this.processingRequestIds.update((ids) => ids.filter((value) => value !== id));
   }
 
+  changedAcademicFields(request: AcademicChangeRequest): string[] {
+    const fields: string[] = [];
+    if (request.requestedRollNumber != null) fields.push('Roll number');
+    if (request.requestedBranch != null) fields.push('Branch');
+    if (request.requestedCgpa != null) fields.push('CGPA');
+    if (request.requestedBacklogs != null) fields.push('Backlogs');
+    if (request.requestedGraduationYear != null) fields.push('Graduation year');
+    return fields;
+  }
+
   /** Sorted (desc) key/value pairs for a breakdown map; tolerant of older backends that omit it. */
   entries(map: Record<string, number> | undefined): { key: string; value: number }[] {
     return Object.entries(map ?? {})

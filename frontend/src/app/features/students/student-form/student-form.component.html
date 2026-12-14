@@ -1,7 +1,7 @@
 <section class="student-form">
   <h1>{{ selfMode ? 'My Profile' : (studentId ? 'Edit Student' : 'Add Student') }}</h1>
   @if (selfMode) {
-    <p class="hint">Keep your contact details, skills, and resume up to date. CGPA and branch changes take effect only after the placement cell approves your request.</p>
+    <p class="hint">Keep your contact details, skills, and resume up to date. Roll number, branch, CGPA, backlogs, and graduation year changes take effect only after placement-cell approval.</p>
   }
   @if (loading()) {
     <p class="hint">Loading…</p>
@@ -38,7 +38,8 @@
       </div>
       <div class="field">
         <label for="rollNumber">Roll Number</label>
-        <input id="rollNumber" type="text" formControlName="rollNumber" />
+        <input id="rollNumber" type="text" formControlName="rollNumber" [class.invalid]="isInvalid('rollNumber')" />
+        @if (isInvalid('rollNumber')) { <span class="field-error">Roll number must be at most 40 characters.</span> }
       </div>
     </div>
 
@@ -56,7 +57,8 @@
       </div>
       <div class="field">
         <label for="graduationYear">Graduation Year</label>
-        <input id="graduationYear" type="number" formControlName="graduationYear" />
+        <input id="graduationYear" type="number" min="1990" max="2100" formControlName="graduationYear" [class.invalid]="isInvalid('graduationYear')" />
+        @if (isInvalid('graduationYear')) { <span class="field-error">Graduation year must be between 1990 and 2100.</span> }
       </div>
     </div>
 
@@ -101,7 +103,7 @@
   @if (selfMode) {
     <section class="academic-requests">
       <h2>Academic information</h2>
-      <p class="hint">Current approved CGPA: {{ approvedCgpa() ?? 'Not recorded' }} · Branch: {{ approvedBranch() || 'Not recorded' }}</p>
+      <p class="hint">Current approved values — Roll number: {{ approvedRollNumber() || 'Not recorded' }} · Branch: {{ approvedBranch() || 'Not recorded' }} · CGPA: {{ approvedCgpa() ?? 'Not recorded' }} · Backlogs: {{ approvedBacklogs() ?? 'Not recorded' }} · Graduation year: {{ approvedGraduationYear() ?? 'Not recorded' }}</p>
       @if (academicError()) { <div class="banner banner-error">{{ academicError() }}</div> }
       <button type="button" (click)="submitAcademicChange()" [disabled]="submittingAcademic() || hasPendingAcademicRequest()">
         {{ submittingAcademic() ? 'Submitting…' : 'Submit Academic Change Request' }}
@@ -111,7 +113,11 @@
         @for (request of academicRequests(); track request.id) {
           <article class="academic-request">
             <strong>{{ request.status }}</strong> · {{ request.requestedAt | date: 'medium' }}<br />
-            {{ request.currentBranch || 'No branch' }} / {{ request.currentCgpa ?? 'No CGPA' }} → {{ request.requestedBranch }} / {{ request.requestedCgpa }}
+            <div>Roll number: {{ request.currentRollNumber || 'Not recorded' }} → {{ request.requestedRollNumber ?? request.currentRollNumber ?? 'Not recorded' }}</div>
+            <div>Branch: {{ request.currentBranch || 'Not recorded' }} → {{ request.requestedBranch ?? request.currentBranch ?? 'Not recorded' }}</div>
+            <div>CGPA: {{ request.currentCgpa ?? 'Not recorded' }} → {{ request.requestedCgpa ?? request.currentCgpa ?? 'Not recorded' }}</div>
+            <div>Backlogs: {{ request.currentBacklogs ?? 'Not recorded' }} → {{ request.requestedBacklogs ?? request.currentBacklogs ?? 'Not recorded' }}</div>
+            <div>Graduation year: {{ request.currentGraduationYear ?? 'Not recorded' }} → {{ request.requestedGraduationYear ?? request.currentGraduationYear ?? 'Not recorded' }}</div>
             @if (request.rejectionReason) { <p>Reason: {{ request.rejectionReason }}</p> }
           </article>
         }

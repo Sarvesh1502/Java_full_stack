@@ -19,9 +19,15 @@ export interface AcademicChangeRequest {
   studentEmail: string;
   rollNumber?: string;
   currentBranch?: string;
-  requestedBranch: string;
+  requestedBranch?: string;
   currentCgpa?: number;
-  requestedCgpa: number;
+  requestedCgpa?: number;
+  currentRollNumber?: string;
+  requestedRollNumber?: string;
+  currentBacklogs?: number;
+  requestedBacklogs?: number;
+  currentGraduationYear?: number;
+  requestedGraduationYear?: number;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   requestedAt: string;
   reviewedAt?: string;

@@ -33,6 +33,9 @@ export class StudentFormComponent implements OnInit {
   branches = signal<string[]>([]);
   approvedBranch = signal<string | null>(null);
   approvedCgpa = signal<number | null>(null);
+  approvedRollNumber = signal<string | null>(null);
+  approvedBacklogs = signal<number | null>(null);
+  approvedGraduationYear = signal<number | null>(null);
   academicRequests = signal<AcademicChangeRequest[]>([]);
   submittingAcademic = signal(false);
 
@@ -40,11 +43,11 @@ export class StudentFormComponent implements OnInit {
     name: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     phone: [''],
-    rollNumber: [''],
+    rollNumber: ['', [Validators.maxLength(40)]],
     branch: [''],
-    graduationYear: [null as number | null],
+    graduationYear: [null as number | null, [Validators.min(1990), Validators.max(2100)]],
     cgpa: [null as number | null, [Validators.min(0), Validators.max(10)]],
-    backlogs: [0, [Validators.min(0)]],
+    backlogs: [0 as number | null, [Validators.min(0)]],
     skills: [''], // comma-separated in the UI
     resumeUrl: [''],
   });
@@ -65,8 +68,8 @@ export class StudentFormComponent implements OnInit {
         return;
       }
       this.studentId = own;
-      // Eligibility-related data is maintained by the placement cell.
-      ['name', 'email', 'rollNumber', 'graduationYear', 'backlogs']
+      // Identity fields remain read-only; academic values are editable for requests.
+      ['name', 'email']
         .forEach((c) => this.form.get(c)!.disable());
       this.studentService.getSupportedBranches().subscribe({
         next: (branches) => { this.branches.set(branches); this.canonicalizeBranch(branches); },
@@ -82,8 +85,12 @@ export class StudentFormComponent implements OnInit {
         next: (s) => {
           this.approvedBranch.set(s.branch || null);
           this.approvedCgpa.set(s.cgpa ?? null);
+          this.approvedRollNumber.set(s.rollNumber || null);
+          this.approvedBacklogs.set(s.backlogs ?? 0);
+          this.approvedGraduationYear.set(s.graduationYear ?? null);
           this.form.patchValue({
             ...s,
+            backlogs: s.backlogs ?? 0,
             skills: (s.skills || []).join(', '),
           });
           this.canonicalizeBranch(this.branches());
@@ -115,16 +122,76 @@ export class StudentFormComponent implements OnInit {
   }
 
   submitAcademicChange(): void {
-    const branch = this.form.controls.branch.value;
-    const cgpa = this.form.controls.cgpa.value;
-    if (!branch || cgpa == null || cgpa < 0 || cgpa > 10 || !this.branches().some((b) => b === branch)) {
-      this.academicError.set('Choose a supported branch and enter a CGPA from 0 to 10.');
+    if (this.hasPendingAcademicRequest()) return;
+    const raw = this.form.getRawValue();
+    const request: { rollNumber?: string; branch?: string; cgpa?: number; backlogs?: number; graduationYear?: number } = {};
+    const currentRoll = this.approvedRollNumber() || '';
+    const proposedRoll = raw.rollNumber.trim();
+    if (proposedRoll !== currentRoll.trim()) {
+      if (!proposedRoll || proposedRoll.length > 40) {
+        this.academicError.set('A changed roll number must be non-empty and at most 40 characters.');
+        return;
+      }
+      request.rollNumber = proposedRoll;
+    }
+
+    const currentBranch = this.approvedBranch() || '';
+    const proposedBranch = raw.branch.trim();
+    if (proposedBranch.toLowerCase() !== currentBranch.trim().toLowerCase()) {
+      const supportedBranch = this.branches().find((branch) => branch === proposedBranch);
+      if (!proposedBranch || !supportedBranch) {
+        this.academicError.set('Choose a supported branch.');
+        return;
+      }
+      request.branch = supportedBranch;
+    }
+
+    const currentCgpa = this.approvedCgpa();
+    if (raw.cgpa == null && currentCgpa != null) {
+      this.academicError.set('CGPA cannot be cleared in a change request.');
       return;
     }
-    if (this.hasPendingAcademicRequest()) return;
+    if (raw.cgpa != null && raw.cgpa !== currentCgpa) {
+      if (!Number.isFinite(raw.cgpa) || raw.cgpa < 0 || raw.cgpa > 10) {
+        this.academicError.set('CGPA must be between 0 and 10.');
+        return;
+      }
+      request.cgpa = raw.cgpa;
+    }
+
+    const currentBacklogs = this.approvedBacklogs();
+    if (raw.backlogs == null && currentBacklogs != null) {
+      this.academicError.set('Backlogs cannot be cleared in a change request.');
+      return;
+    }
+    if (raw.backlogs != null && raw.backlogs !== currentBacklogs) {
+      if (!Number.isInteger(raw.backlogs) || raw.backlogs < 0) {
+        this.academicError.set('Backlogs must be a non-negative whole number.');
+        return;
+      }
+      request.backlogs = raw.backlogs;
+    }
+
+    const currentGraduationYear = this.approvedGraduationYear();
+    if (raw.graduationYear == null && currentGraduationYear != null) {
+      this.academicError.set('Graduation year cannot be cleared in a change request.');
+      return;
+    }
+    if (raw.graduationYear != null && raw.graduationYear !== currentGraduationYear) {
+      if (!Number.isInteger(raw.graduationYear) || raw.graduationYear < 1990 || raw.graduationYear > 2100) {
+        this.academicError.set('Graduation year must be between 1990 and 2100.');
+        return;
+      }
+      request.graduationYear = raw.graduationYear;
+    }
+
+    if (Object.keys(request).length === 0) {
+      this.academicError.set('Change at least one academic value before submitting.');
+      return;
+    }
     this.submittingAcademic.set(true);
     this.academicError.set(null);
-    this.studentService.submitAcademicChange(branch, cgpa).subscribe({
+    this.studentService.submitAcademicChange(request).subscribe({
       next: () => {
         this.notify.success('Academic change request submitted for TPO review.');
         this.submittingAcademic.set(false);
@@ -138,7 +205,7 @@ export class StudentFormComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid) {
+    if (!this.selfMode && this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -148,12 +215,14 @@ export class StudentFormComponent implements OnInit {
       name: raw.name,
       email: raw.email,
       phone: raw.phone || undefined,
-      rollNumber: raw.rollNumber || undefined,
-      branch: raw.branch || undefined,
+      // Academic inputs in self mode are proposals only. Keep the profile-save
+      // request anchored to approved values; the separate request API handles drafts.
+      rollNumber: this.selfMode ? this.approvedRollNumber() ?? undefined : raw.rollNumber || undefined,
+      branch: this.selfMode ? this.approvedBranch() ?? undefined : raw.branch || undefined,
       resumeUrl: raw.resumeUrl || undefined,
-      graduationYear: raw.graduationYear ?? undefined,
-      cgpa: raw.cgpa ?? undefined,
-      backlogs: raw.backlogs ?? 0,
+      graduationYear: this.selfMode ? this.approvedGraduationYear() ?? undefined : raw.graduationYear ?? undefined,
+      cgpa: this.selfMode ? this.approvedCgpa() ?? undefined : raw.cgpa ?? undefined,
+      backlogs: this.selfMode ? this.approvedBacklogs() ?? 0 : raw.backlogs ?? 0,
       skills: (raw.skills || '')
         .split(',')
         .map((s) => s.trim())

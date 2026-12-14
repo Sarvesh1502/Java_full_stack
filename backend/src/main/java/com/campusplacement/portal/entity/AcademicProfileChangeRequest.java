@@ -26,9 +26,15 @@ public class AcademicProfileChangeRequest {
     private Student student;
 
     @Column(name = "current_branch") private String currentBranch;
-    @Column(name = "requested_branch", nullable = false) private String requestedBranch;
+    @Column(name = "requested_branch") private String requestedBranch;
     @Column(name = "current_cgpa") private Double currentCgpa;
-    @Column(name = "requested_cgpa", nullable = false) private Double requestedCgpa;
+    @Column(name = "requested_cgpa") private Double requestedCgpa;
+    @Column(name = "current_roll_number", length = 40) private String currentRollNumber;
+    @Column(name = "requested_roll_number", length = 40) private String requestedRollNumber;
+    @Column(name = "current_backlogs") private Integer currentBacklogs;
+    @Column(name = "requested_backlogs") private Integer requestedBacklogs;
+    @Column(name = "current_graduation_year") private Integer currentGraduationYear;
+    @Column(name = "requested_graduation_year") private Integer requestedGraduationYear;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -52,6 +58,18 @@ public class AcademicProfileChangeRequest {
     public void setCurrentCgpa(Double currentCgpa) { this.currentCgpa = currentCgpa; }
     public Double getRequestedCgpa() { return requestedCgpa; }
     public void setRequestedCgpa(Double requestedCgpa) { this.requestedCgpa = requestedCgpa; }
+    public String getCurrentRollNumber() { return currentRollNumber; }
+    public void setCurrentRollNumber(String currentRollNumber) { this.currentRollNumber = currentRollNumber; }
+    public String getRequestedRollNumber() { return requestedRollNumber; }
+    public void setRequestedRollNumber(String requestedRollNumber) { this.requestedRollNumber = requestedRollNumber; }
+    public Integer getCurrentBacklogs() { return currentBacklogs; }
+    public void setCurrentBacklogs(Integer currentBacklogs) { this.currentBacklogs = currentBacklogs; }
+    public Integer getRequestedBacklogs() { return requestedBacklogs; }
+    public void setRequestedBacklogs(Integer requestedBacklogs) { this.requestedBacklogs = requestedBacklogs; }
+    public Integer getCurrentGraduationYear() { return currentGraduationYear; }
+    public void setCurrentGraduationYear(Integer currentGraduationYear) { this.currentGraduationYear = currentGraduationYear; }
+    public Integer getRequestedGraduationYear() { return requestedGraduationYear; }
+    public void setRequestedGraduationYear(Integer requestedGraduationYear) { this.requestedGraduationYear = requestedGraduationYear; }
     public AcademicChangeStatus getStatus() { return status; }
     public void setStatus(AcademicChangeStatus status) { this.status = status; }
     public Instant getRequestedAt() { return requestedAt; }

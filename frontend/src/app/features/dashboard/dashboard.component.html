@@ -113,7 +113,7 @@
 
   <section class="academic-review">
     <h2>Academic Change Requests</h2>
-    <p class="hint">Review student requests for CGPA and branch changes. Only approved values affect eligibility.</p>
+    <p class="hint">Review requested academic fields. Only approved values affect eligibility.</p>
     @if (academicError()) { <div class="banner banner-error">{{ academicError() }}</div> }
     @if (!academicRequests().length && !academicError()) {
       <p class="empty-note">No academic change requests yet.</p>
@@ -124,8 +124,12 @@
           <div><strong>{{ request.studentName }}</strong> <span class="muted">{{ request.studentEmail }} · {{ request.rollNumber || 'No roll number' }}</span></div>
           <span class="request-status" [class.pending]="request.status === 'PENDING'">{{ request.status }}</span>
         </div>
-        <p>Branch: <strong>{{ request.currentBranch || '—' }}</strong> → <strong>{{ request.requestedBranch }}</strong></p>
-        <p>CGPA: <strong>{{ request.currentCgpa ?? '—' }}</strong> → <strong>{{ request.requestedCgpa }}</strong></p>
+        <p>Roll number: <strong>{{ request.currentRollNumber || '—' }}</strong> → <strong>{{ request.requestedRollNumber ?? request.currentRollNumber ?? '—' }}</strong></p>
+        <p>Branch: <strong>{{ request.currentBranch || '—' }}</strong> → <strong>{{ request.requestedBranch ?? request.currentBranch ?? '—' }}</strong></p>
+        <p>CGPA: <strong>{{ request.currentCgpa ?? '—' }}</strong> → <strong>{{ request.requestedCgpa ?? request.currentCgpa ?? '—' }}</strong></p>
+        <p>Backlogs: <strong>{{ request.currentBacklogs ?? '—' }}</strong> → <strong>{{ request.requestedBacklogs ?? request.currentBacklogs ?? '—' }}</strong></p>
+        <p>Graduation year: <strong>{{ request.currentGraduationYear ?? '—' }}</strong> → <strong>{{ request.requestedGraduationYear ?? request.currentGraduationYear ?? '—' }}</strong></p>
+        <p>Changing: <strong>{{ changedAcademicFields(request).join(', ') }}</strong></p>
         <small>Requested {{ request.requestedAt | date: 'medium' }}@if (request.reviewerEmail) { · Reviewed by {{ request.reviewerEmail }} }</small>
         @if (request.rejectionReason) { <p class="rejection-note">Reason: {{ request.rejectionReason }}</p> }
         @if (request.status === 'PENDING') {

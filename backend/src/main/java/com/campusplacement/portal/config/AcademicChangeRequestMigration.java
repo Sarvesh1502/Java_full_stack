@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Idempotent PostgreSQL migration for the pending-request uniqueness guarantee. */
+/** Idempotent PostgreSQL migration for academic profile change requests. */
 @Component
 public class AcademicChangeRequestMigration implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(AcademicChangeRequestMigration.class);
@@ -54,12 +54,25 @@ public class AcademicChangeRequestMigration implements ApplicationRunner {
 
         jdbc.execute("CREATE TABLE IF NOT EXISTS academic_profile_change_requests ("
                 + "id BIGSERIAL PRIMARY KEY, student_id BIGINT NOT NULL REFERENCES students(id), "
-                + "current_branch VARCHAR(255), requested_branch VARCHAR(255) NOT NULL, "
-                + "current_cgpa DOUBLE PRECISION, requested_cgpa DOUBLE PRECISION NOT NULL, "
+                + "current_branch VARCHAR(255), requested_branch VARCHAR(255), "
+                + "current_cgpa DOUBLE PRECISION, requested_cgpa DOUBLE PRECISION, "
+                + "current_roll_number VARCHAR(40), requested_roll_number VARCHAR(40), "
+                + "current_backlogs INTEGER, requested_backlogs INTEGER, "
+                + "current_graduation_year INTEGER, requested_graduation_year INTEGER, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "requested_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP, "
                 + "reviewed_at TIMESTAMP WITH TIME ZONE, reviewed_by BIGINT REFERENCES users(id), "
                 + "rejection_reason VARCHAR(1000))");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ADD COLUMN IF NOT EXISTS current_roll_number VARCHAR(40)");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ADD COLUMN IF NOT EXISTS requested_roll_number VARCHAR(40)");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ADD COLUMN IF NOT EXISTS current_backlogs INTEGER");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ADD COLUMN IF NOT EXISTS requested_backlogs INTEGER");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ADD COLUMN IF NOT EXISTS current_graduation_year INTEGER");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ADD COLUMN IF NOT EXISTS requested_graduation_year INTEGER");
+        // The first workflow version required branch and CGPA. Nullable requested
+        // values now mean “leave this field unchanged” for partial submissions.
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ALTER COLUMN requested_branch DROP NOT NULL");
+        jdbc.execute("ALTER TABLE academic_profile_change_requests ALTER COLUMN requested_cgpa DROP NOT NULL");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_academic_requests_student_time "
                 + "ON academic_profile_change_requests(student_id, requested_at DESC)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_academic_requests_status_time "
@@ -77,7 +90,20 @@ public class AcademicChangeRequestMigration implements ApplicationRunner {
                 + "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('academic_profile_change_requests') "
                 + "AND conname = 'academic_request_cgpa_check') THEN "
                 + "ALTER TABLE academic_profile_change_requests ADD CONSTRAINT academic_request_cgpa_check "
-                + "CHECK (requested_cgpa >= 0 AND requested_cgpa <= 10); END IF; END $$");
+                + "CHECK (requested_cgpa IS NULL OR (requested_cgpa >= 0 AND requested_cgpa <= 10)); END IF; "
+                + "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('academic_profile_change_requests') "
+                + "AND conname = 'academic_request_roll_number_check') THEN "
+                + "ALTER TABLE academic_profile_change_requests ADD CONSTRAINT academic_request_roll_number_check "
+                + "CHECK (requested_roll_number IS NULL OR (length(btrim(requested_roll_number)) > 0 "
+                + "AND length(requested_roll_number) <= 40)); END IF; "
+                + "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('academic_profile_change_requests') "
+                + "AND conname = 'academic_request_backlogs_check') THEN "
+                + "ALTER TABLE academic_profile_change_requests ADD CONSTRAINT academic_request_backlogs_check "
+                + "CHECK (requested_backlogs IS NULL OR requested_backlogs >= 0); END IF; "
+                + "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('academic_profile_change_requests') "
+                + "AND conname = 'academic_request_graduation_year_check') THEN "
+                + "ALTER TABLE academic_profile_change_requests ADD CONSTRAINT academic_request_graduation_year_check "
+                + "CHECK (requested_graduation_year IS NULL OR requested_graduation_year BETWEEN 1990 AND 2100); END IF; END $$");
     }
 
     private void acquireAdvisoryTransactionLock() {

@@ -3,6 +3,7 @@ package com.campusplacement.portal.service;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
@@ -66,8 +67,34 @@ public class AcademicChangeRequestService {
         }
         Student student = students.findByIdForUpdate(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
-        String branch = supportedBranches().stream().filter(b -> b.equalsIgnoreCase(input.branch().trim()))
-                .findFirst().orElseThrow(() -> new BadRequestException("Select a supported branch"));
+
+        String requestedRollNumber = null;
+        if (input.rollNumber() != null) {
+            requestedRollNumber = input.rollNumber().trim();
+            if (requestedRollNumber.isEmpty()) throw new BadRequestException("Roll number cannot be empty");
+            if (!requestedRollNumber.equals(normalizeRollNumber(student.getRollNumber()))
+                    && students.existsByRollNumberAndIdNot(requestedRollNumber, studentId)) {
+                throw new DuplicateResourceException("A student with this roll number already exists: " + requestedRollNumber);
+            }
+            if (requestedRollNumber.equals(normalizeRollNumber(student.getRollNumber()))) requestedRollNumber = null;
+        }
+
+        String branch = null;
+        if (input.branch() != null) {
+            if (input.branch().isBlank()) throw new BadRequestException("Select a supported branch");
+            branch = supportedBranches().stream().filter(b -> b.equalsIgnoreCase(input.branch().trim()))
+                    .findFirst().orElseThrow(() -> new BadRequestException("Select a supported branch"));
+            if (student.getBranch() != null && branch.equalsIgnoreCase(student.getBranch().trim())) branch = null;
+        }
+        Double cgpa = Objects.equals(input.cgpa(), student.getCgpa()) ? null : input.cgpa();
+        Integer proposedBacklogs = input.backlogs() == null ? null : input.backlogs().intValueExact();
+        Integer proposedGraduationYear = input.graduationYear() == null ? null : input.graduationYear().intValueExact();
+        Integer backlogs = Objects.equals(proposedBacklogs, student.getBacklogs()) ? null : proposedBacklogs;
+        Integer graduationYear = Objects.equals(proposedGraduationYear, student.getGraduationYear())
+                ? null : proposedGraduationYear;
+        if (requestedRollNumber == null && branch == null && cgpa == null && backlogs == null && graduationYear == null) {
+            throw new BadRequestException("Submit at least one academic field with a changed value");
+        }
         if (requests.existsByStudentIdAndStatus(studentId, AcademicChangeStatus.PENDING)) {
             throw new DuplicateResourceException("You already have a pending academic change request");
         }
@@ -76,7 +103,13 @@ public class AcademicChangeRequestService {
         request.setCurrentBranch(student.getBranch());
         request.setRequestedBranch(branch);
         request.setCurrentCgpa(student.getCgpa());
-        request.setRequestedCgpa(input.cgpa());
+        request.setRequestedCgpa(cgpa);
+        request.setCurrentRollNumber(student.getRollNumber());
+        request.setRequestedRollNumber(requestedRollNumber);
+        request.setCurrentBacklogs(student.getBacklogs());
+        request.setRequestedBacklogs(backlogs);
+        request.setCurrentGraduationYear(student.getGraduationYear());
+        request.setRequestedGraduationYear(graduationYear);
         request.setStatus(AcademicChangeStatus.PENDING);
         return toDto(requests.save(request));
     }
@@ -100,8 +133,21 @@ public class AcademicChangeRequestService {
         Student student = students.findByIdForUpdate(request.getStudent().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student profile not found"));
         User reviewer = currentTpo();
-        student.setBranch(request.getRequestedBranch());
-        student.setCgpa(request.getRequestedCgpa());
+        if (request.getRequestedRollNumber() != null) {
+            String rollNumber = request.getRequestedRollNumber().trim();
+            if (rollNumber.isEmpty()) throw new BadRequestException("Roll number cannot be empty");
+            if (students.existsByRollNumberAndIdNot(rollNumber, student.getId())) {
+                throw new DuplicateResourceException("A student with this roll number already exists: " + rollNumber);
+            }
+            student.setRollNumber(rollNumber);
+        }
+        if (request.getRequestedBranch() != null) student.setBranch(request.getRequestedBranch());
+        if (request.getRequestedCgpa() != null) student.setCgpa(request.getRequestedCgpa());
+        if (request.getRequestedBacklogs() != null) student.setBacklogs(request.getRequestedBacklogs());
+        if (request.getRequestedGraduationYear() != null) student.setGraduationYear(request.getRequestedGraduationYear());
+        // The existing unique constraint on students.roll_number is the final guard
+        // if two TPO approvals race after the explicit availability check above.
+        students.saveAndFlush(student);
         request.setStatus(AcademicChangeStatus.APPROVED);
         request.setReviewedAt(Instant.now());
         request.setReviewedBy(reviewer);
@@ -138,7 +184,13 @@ public class AcademicChangeRequestService {
         Student s = r.getStudent();
         return new AcademicChangeRequestDto(r.getId(), s.getId(), s.getName(), s.getEmail(), s.getRollNumber(),
                 r.getCurrentBranch(), r.getRequestedBranch(), r.getCurrentCgpa(), r.getRequestedCgpa(),
+                r.getCurrentRollNumber(), r.getRequestedRollNumber(), r.getCurrentBacklogs(), r.getRequestedBacklogs(),
+                r.getCurrentGraduationYear(), r.getRequestedGraduationYear(),
                 r.getStatus().name(), r.getRequestedAt(), r.getReviewedAt(),
                 r.getReviewedBy() == null ? null : r.getReviewedBy().getEmail(), r.getRejectionReason());
+    }
+
+    private static String normalizeRollNumber(String rollNumber) {
+        return rollNumber == null ? null : rollNumber.trim();
     }
 }

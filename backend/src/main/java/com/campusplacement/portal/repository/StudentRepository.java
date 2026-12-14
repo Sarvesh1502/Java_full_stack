@@ -22,6 +22,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     boolean existsByRollNumber(String rollNumber);
 
+    boolean existsByRollNumberAndIdNot(String rollNumber, Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Student s where s.id = :id")
     Optional<Student> findByIdForUpdate(@Param("id") Long id);
