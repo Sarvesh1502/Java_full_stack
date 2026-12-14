@@ -11,8 +11,8 @@ const API_BASE = `${environment.apiBaseUrl}/applications`;
 export class ApplicationService {
   constructor(private http: HttpClient) {}
 
-  getAll(): Observable<JobApplication[]> {
-    return this.http.get<JobApplication[]>(API_BASE);
+  getAll(view?: 'active' | 'completed'): Observable<JobApplication[]> {
+    return this.http.get<JobApplication[]>(API_BASE, view ? { params: { view } } : {});
   }
 
   getByStudent(studentId: number): Observable<JobApplication[]> {

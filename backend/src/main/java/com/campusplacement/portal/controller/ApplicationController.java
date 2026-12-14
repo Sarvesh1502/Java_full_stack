@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.campusplacement.portal.dto.ApplicationRequest;
 import com.campusplacement.portal.dto.StatusUpdateRequest;
 import com.campusplacement.portal.entity.JobApplication;
+import com.campusplacement.portal.exception.BadRequestException;
 import com.campusplacement.portal.security.CurrentUser;
 import com.campusplacement.portal.service.ApplicationService;
 
@@ -40,7 +41,8 @@ public class ApplicationController {
     @GetMapping
     public List<JobApplication> getAll(
             @RequestParam(required = false) Long studentId,
-            @RequestParam(required = false) Long jobId) {
+            @RequestParam(required = false) Long jobId,
+            @RequestParam(defaultValue = "all") String view) {
         if (!CurrentUser.isTpo()) {
             Long own = CurrentUser.studentId();
             if (own == null) {
@@ -49,13 +51,13 @@ public class ApplicationController {
             CurrentUser.requireTpoOrStudent(studentId == null ? own : studentId);
             return applicationService.findByStudent(own);
         }
-        if (studentId != null) {
-            return applicationService.findByStudent(studentId);
+        String normalizedView = view.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("all", "active", "completed").contains(normalizedView)) {
+            throw new BadRequestException("view must be one of: all, active, completed");
         }
-        if (jobId != null) {
-            return applicationService.findByJob(jobId);
-        }
-        return applicationService.findAll();
+        // Preserve the pre-existing precedence when callers provide both filters.
+        return applicationService.findForTpoManagement(normalizedView, studentId,
+                studentId == null ? jobId : null);
     }
 
     @GetMapping("/{id}")

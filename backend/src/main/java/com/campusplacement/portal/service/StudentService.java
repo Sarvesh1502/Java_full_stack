@@ -103,7 +103,7 @@ public class StudentService {
 
     public void delete(Long id) {
         Student student = findById(id);
-        if (!applicationRepository.findByStudentId(id).isEmpty()) {
+        if (!applicationRepository.findByStudentIdOrderByAppliedAtAscIdAsc(id).isEmpty()) {
             throw new DuplicateResourceException(
                     "This student has job applications. Delete or withdraw them before deleting the student.");
         }

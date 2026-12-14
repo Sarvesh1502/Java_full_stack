@@ -46,7 +46,13 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public List<JobApplication> findAll() {
-        return applicationRepository.findAll();
+        return applicationRepository.findAllByOrderByAppliedAtAscIdAsc();
+    }
+
+    /** TPO management views use persisted status/placement state and stable application ordering. */
+    @Transactional(readOnly = true)
+    public List<JobApplication> findForTpoManagement(String view, Long studentId, Long jobId) {
+        return applicationRepository.findForTpoManagement(view, ApplicationStatus.REJECTED, studentId, jobId);
     }
 
     /** Fetches an application the caller is allowed to see (TPO, or the student who applied). */
@@ -64,12 +70,12 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public List<JobApplication> findByStudent(Long studentId) {
-        return applicationRepository.findByStudentId(studentId);
+        return applicationRepository.findByStudentIdOrderByAppliedAtAscIdAsc(studentId);
     }
 
     @Transactional(readOnly = true)
     public List<JobApplication> findByJob(Long jobId) {
-        return applicationRepository.findByJobId(jobId);
+        return applicationRepository.findByJobIdOrderByAppliedAtAscIdAsc(jobId);
     }
 
     public JobApplication apply(ApplicationRequest request) {

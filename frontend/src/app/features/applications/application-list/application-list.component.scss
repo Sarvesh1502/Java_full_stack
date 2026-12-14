@@ -1,6 +1,18 @@
 @import '../../../shared/styles/list-page';
 
 .list-page {
+  .application-views {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+
+    button.selected {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+  }
+
   .banner-info {
     background: var(--color-primary-soft);
     color: var(--color-primary);

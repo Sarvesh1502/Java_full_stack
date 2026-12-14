@@ -29,7 +29,7 @@ public class PlacementService {
 
     @Transactional(readOnly = true)
     public List<Placement> findAll() {
-        return placementRepository.findAll();
+        return placementRepository.findAllByOrderByCreatedAtAscIdAsc();
     }
 
     @Transactional(readOnly = true)
